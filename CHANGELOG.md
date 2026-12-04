@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-## 0.7.0-beta.1
+## 0.7.0-alpha.3
 
-Install the beta with `python -m pip install "pyshifty[rdflib]==0.7.0b1"`.
+Install the alpha with `python -m pip install "pyshifty[rdflib]==0.7.0a3"`.
 CLI binaries are available from the GitHub prerelease. Crates.io publication
 is reserved for the stable release.
 
