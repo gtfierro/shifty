@@ -4,9 +4,15 @@ The C++ SDK embeds Shifty as a Rust static library. RDF parsing, SPARQL query
 execution, SHACL-AF inference, and SHACL validation all use the same Rust RDF
 implementation.
 
-The public C++17 API is in `include/shifty/shifty.hpp`. It wraps the stable C
-ABI in `include/shifty/shifty.h` with move-only RAII types and C++ exceptions.
-Rust implementation types and allocators do not cross the ABI boundary.
+C++17 is Shifty's supported native interface. Use `include/shifty/shifty.hpp`
+for move-only RAII types and C++ exceptions. The SDK also ships
+`include/shifty/shifty.h`, which defines the C ABI used by the wrapper.
+
+For Shifty 0.7, rebuild C++ applications with both headers and the static
+library from the same release. The C ABI is version 8. To keep using only
+`sh:name`, replace `options.name_path = "sh:name"` with
+`options.name_paths = {"sh:name"}`. The default tries `sh:name` and then
+`rdfs:label`.
 
 ## Build and test
 
@@ -83,8 +89,7 @@ effort explicitly. A query execution failure throws `shifty::Error` with
 `SHIFTY_STATUS_VALIDATION_ERROR`; it supplies no conformance verdict. Constraint
 violations from completed runs remain ordinary validation results.
 
-The C ABI version is 8. Rebuild C and C++ consumers with matching headers and
-library. Existing C validation signatures use the strict default. The
+The C ABI's original validation functions use the strict default. The
 `shifty_prepared_validator_validate_with_policy` and
 `shifty_prepared_validator_validate_algebra_with_policy` functions accept an
 explicit policy and named shape selection.

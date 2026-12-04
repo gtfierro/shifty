@@ -83,10 +83,9 @@ To build the module yourself, for embedding in your own page — see
 C++
 ---
 
-A C++17 static library lives in ``cpp/``, built with CMake, exposing the full
-SDK — dataset and SPARQL, validation, evidence-carrying validation, and the
-shape-map vocabulary. See :doc:`reference/cpp` for the API and
-``cpp/README.md`` for build instructions.
+C++17 is the supported native SDK. Build the static library in ``cpp/`` with
+CMake and use the headers shipped with the same release. See
+:doc:`reference/cpp` for the API and ``cpp/README.md`` for build instructions.
 
 Rust
 ----

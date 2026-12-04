@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import re
 import sqlite3
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from itertools import chain, product
 from pathlib import Path
 from string import ascii_lowercase, ascii_uppercase
 from typing import Optional
@@ -39,6 +37,7 @@ __all__ = ["ResultDatabase"]
 
 # SQLite folds ASCII identifier characters even when the name is quoted.
 _SQLITE_IDENTIFIER_FOLD = str.maketrans(ascii_uppercase, ascii_lowercase)
+_SCHEMA_VERSION = 1
 
 
 class ResultDatabase:
@@ -48,12 +47,12 @@ class ResultDatabase:
     slashes for an absolute path, for example ``sqlite:////tmp/results.sqlite``.
     Shape and query registrations persist in file-backed databases.
 
-    Each shape gets one table with ``result_id``, ``focus``, and a nullable
-    column per property. A focus gets one row per combination of qualifying
-    values. Fields with no qualifying values appear as NULL. Shared validation
-    tables record conformance and binding status for the same snapshot, keyed
-    by the same ``result_id``, which identifies one focus for one shape and
-    stays the same across refreshes.
+    Each shape gets one table with one row per focus, keyed by ``result_id``.
+    Its property columns hold singleton values and are NULL for fields with
+    zero or multiple values. ``_shifty_result_values`` holds every qualifying
+    value by ``result_id`` and ``field_name``. Shared validation tables record
+    conformance and binding status for the same snapshot. A named focus keeps
+    the same ``result_id`` for a shape across refreshes.
 
     Read results through ``connection``. Every successful refresh replaces all
     rows in the managed result tables, discarding manual SQL inserts, updates,
@@ -66,9 +65,7 @@ class ResultDatabase:
         try:
             self.connection.execute("PRAGMA foreign_keys = ON")
             with self._transaction():
-                for statement in _REGISTRY:
-                    self.connection.execute(statement)
-                _upgrade_registry(self.connection)
+                _initialize_schema(self.connection)
         except BaseException:
             self.close()
             raise
@@ -147,15 +144,13 @@ class ResultDatabase:
                     f"{existing_name}, registered {reason}"
                 )
             tables = new_tables
-            self._check_table_names(
-                name for table in tables for name in (table.name, table.index_name)
-            )
+            self._check_table_names(table.name for table in tables)
             # Store each graph once. New shapes from an already registered graph
             # join that registration. A registration with no tables still
             # supplies RDF to SPARQL queries.
             existing = self.connection.execute(
                 "SELECT id FROM main._shifty_result_registrations "
-                "WHERE shapes_digest = ? ORDER BY id",
+                "WHERE shapes_digest = ?",
                 (digest,),
             ).fetchone()
             if existing is not None:
@@ -255,44 +250,34 @@ class ResultDatabase:
                 "SELECT table_name FROM main._shifty_result_tables"
             ).fetchall():
                 self.connection.execute(f"DELETE FROM {_main_table(name)}")
+            self.connection.execute("DELETE FROM main._shifty_result_values")
             self.connection.execute("DELETE FROM main._shifty_result_binding_status")
             self.connection.execute("DELETE FROM main._shifty_result_validation")
             for index, (registration, _) in enumerate(registrations):
                 rows = self.connection.execute(
-                    "SELECT shape_iri, table_name, name_paths, legacy_layout "
+                    "SELECT shape_iri, table_name, name_paths "
                     "FROM main._shifty_result_tables WHERE registration = ?",
                     (registration,),
                 ).fetchall()
                 if not rows:
                     continue
                 by_paths: dict[str, dict[str, str]] = {}
-                selected: list[str] = []
-                legacy_columns: dict[str, list[str]] = {}
-                for shape_iri, table_name, paths_json, legacy_layout in rows:
-                    selected.append(shape_iri)
+                for shape_iri, table_name, paths_json in rows:
                     by_paths.setdefault(paths_json, {})[shape_iri] = table_name
-                    if legacy_layout:
-                        legacy_columns[shape_iri] = [
-                            row[1]
-                            for row in self.connection.execute(
-                                f"PRAGMA main.table_info({_quote(table_name)})"
-                            )
-                        ][2:]
                 session = snapshot.session(index, infer, graph_mode)
                 tables = []
                 for paths_json, group in by_paths.items():
                     compiled = _compile_tables(
-                        session,
-                        json.loads(paths_json),
-                        list(group),
-                        legacy_columns=legacy_columns,
+                        session, json.loads(paths_json), list(group)
                     )
                     if {table.iri: table.name for table in compiled} != group:
                         raise ValueError(
                             "registered result tables do not match the stored shapes"
                         )
                     tables.extend(compiled)
-                run = session.validate(selected, minimum_severity)
+                run = session.validate(
+                    [table.iri for table in tables], minimum_severity
+                )
                 # The run's session can recover qualifying values omitted by
                 # failure evidence, including values from passing siblings.
                 shape_map = ShapeMap.from_run(run, session, name_path=None)
@@ -349,32 +334,38 @@ class ResultDatabase:
             raise
 
 
-_REGISTRY = (
-    """CREATE TABLE IF NOT EXISTS main._shifty_result_registrations (
+_SCHEMA = (
+    """CREATE TABLE main._shifty_result_schema (version INTEGER NOT NULL)""",
+    """CREATE TABLE main._shifty_result_registrations (
         id INTEGER PRIMARY KEY, shapes TEXT NOT NULL, shapes_digest TEXT NOT NULL UNIQUE
     )""",
-    """CREATE TABLE IF NOT EXISTS main._shifty_result_tables (
+    """CREATE TABLE main._shifty_result_tables (
         table_name TEXT PRIMARY KEY NOT NULL, shape_iri TEXT NOT NULL UNIQUE,
-        registration INTEGER NOT NULL, name_paths TEXT NOT NULL,
-        legacy_layout INTEGER NOT NULL DEFAULT 0
+        registration INTEGER NOT NULL, name_paths TEXT NOT NULL
     )""",
-    """CREATE TABLE IF NOT EXISTS main._shifty_result_queries (
+    """CREATE TABLE main._shifty_result_queries (
         table_name TEXT PRIMARY KEY NOT NULL, query TEXT NOT NULL, graph_mode TEXT NOT NULL
     )""",
-    """CREATE TABLE IF NOT EXISTS main._shifty_result_validation (
+    """CREATE TABLE main._shifty_result_validation (
         result_id TEXT PRIMARY KEY NOT NULL,
         table_name TEXT NOT NULL REFERENCES _shifty_result_tables (table_name) ON DELETE CASCADE,
         focus TEXT NOT NULL, conforms INTEGER NOT NULL,
         UNIQUE (table_name, focus)
     )""",
-    """CREATE TABLE IF NOT EXISTS main._shifty_result_binding_status (
+    """CREATE TABLE main._shifty_result_binding_status (
         result_id TEXT NOT NULL
             REFERENCES _shifty_result_validation (result_id) ON DELETE CASCADE,
         table_name TEXT NOT NULL, focus TEXT NOT NULL, field_name TEXT NOT NULL,
         status TEXT NOT NULL, value_count INTEGER, missing INTEGER,
         PRIMARY KEY (result_id, field_name)
     )""",
-    """CREATE VIEW IF NOT EXISTS main._shifty_result_missing_required_values AS
+    """CREATE TABLE main._shifty_result_values (
+        result_id TEXT NOT NULL, field_name TEXT NOT NULL, value TEXT NOT NULL,
+        PRIMARY KEY (result_id, field_name, value),
+        FOREIGN KEY (result_id, field_name)
+            REFERENCES _shifty_result_binding_status (result_id, field_name) ON DELETE CASCADE
+    ) WITHOUT ROWID""",
+    """CREATE VIEW main._shifty_result_missing_required_values AS
         SELECT result_id, table_name, focus, field_name, missing
         FROM main._shifty_result_binding_status
         WHERE missing > 0
@@ -382,53 +373,23 @@ _REGISTRY = (
 )
 
 
-def _upgrade_registry(db: sqlite3.Connection) -> None:
-    table_columns = {
-        row[1] for row in db.execute("PRAGMA main.table_info(_shifty_result_tables)")
-    }
-    if "name_paths" not in table_columns:
-        registration_columns = {
-            row[1]
-            for row in db.execute(
-                "PRAGMA main.table_info(_shifty_result_registrations)"
-            )
-        }
-        if "shapes_digest" not in registration_columns:
-            raise ValueError("result database registry predates shapes digests")
-        db.execute(
-            "ALTER TABLE main._shifty_result_tables ADD COLUMN name_paths TEXT NOT NULL DEFAULT '[]'"
+def _initialize_schema(db: sqlite3.Connection) -> None:
+    objects = db.execute(
+        "SELECT lower(name), type FROM main.sqlite_master "
+        "WHERE lower(name) GLOB '_shifty_result_*'"
+    ).fetchall()
+    if objects:
+        if ("_shifty_result_schema", "table") in objects and db.execute(
+            "SELECT version FROM main._shifty_result_schema"
+        ).fetchall() == [(_SCHEMA_VERSION,)]:
+            return
+        raise ValueError(
+            "unsupported Shifty result database schema; create a new database file "
+            "and rerun registration and refresh"
         )
-        db.execute(
-            """WITH canonical_registrations AS (
-                SELECT shapes_digest, MIN(id) AS id
-                FROM main._shifty_result_registrations GROUP BY shapes_digest
-            )
-            UPDATE main._shifty_result_tables
-            SET (name_paths, registration) = (
-                SELECT original.name_paths, canonical.id
-                FROM main._shifty_result_registrations AS original
-                JOIN canonical_registrations AS canonical USING (shapes_digest)
-                WHERE original.id = _shifty_result_tables.registration
-            )"""
-        )
-        db.execute(
-            "ALTER TABLE main._shifty_result_registrations "
-            "RENAME TO _shifty_result_registrations_legacy"
-        )
-        db.execute(_REGISTRY[0])
-        db.execute(
-            """INSERT INTO main._shifty_result_registrations (id, shapes, shapes_digest)
-            SELECT id, shapes, shapes_digest FROM main._shifty_result_registrations_legacy
-            WHERE id IN (
-                SELECT MIN(id) FROM main._shifty_result_registrations_legacy GROUP BY shapes_digest
-            )"""
-        )
-        db.execute("DROP TABLE main._shifty_result_registrations_legacy")
-    if "legacy_layout" not in table_columns:
-        db.execute(
-            "ALTER TABLE main._shifty_result_tables ADD COLUMN legacy_layout INTEGER NOT NULL DEFAULT 0"
-        )
-        db.execute("UPDATE main._shifty_result_tables SET legacy_layout = 1")
+    for statement in _SCHEMA:
+        db.execute(statement)
+    db.execute("INSERT INTO main._shifty_result_schema VALUES (?)", (_SCHEMA_VERSION,))
 
 
 @dataclass(frozen=True)
@@ -448,7 +409,7 @@ class _Table:
         columns = [
             (
                 "result_id",
-                "TEXT NOT NULL REFERENCES _shifty_result_validation (result_id) "
+                "TEXT PRIMARY KEY NOT NULL REFERENCES _shifty_result_validation (result_id) "
                 "ON DELETE CASCADE",
             ),
             ("focus", "TEXT NOT NULL"),
@@ -456,24 +417,15 @@ class _Table:
         columns.extend((field.name, "TEXT") for field in self.fields)
         return columns
 
-    @property
-    def index_name(self) -> str:
-        return f"_shifty_result_index:{self.name}"
-
     def create(self, db: sqlite3.Connection) -> None:
         columns = [f"{_quote(name)} {type_}" for name, type_ in self.columns]
         db.execute(f"CREATE TABLE {_main_table(self.name)} ({', '.join(columns)})")
-        # Joins from validation results, and their cascading deletes, look up
-        # shape rows by result_id.
-        db.execute(
-            f"CREATE INDEX {_main_table(self.index_name)} "
-            f"ON {_quote(self.name)} (result_id)"
-        )
 
     def replace(self, db: sqlite3.Connection, mappings: Sequence[Mapping]) -> None:
         validation_rows = []
         binding_rows = []
-        shape_rows: list[Iterable[tuple[str | None, ...]]] = []
+        value_rows = []
+        shape_rows = []
         # A focus may be selected by multiple targets on the same node shape.
         seen: set[str] = set()
         for mapping in mappings:
@@ -489,14 +441,13 @@ class _Table:
                 binding._property_source_id: binding
                 for binding in mapping.bindings.values()
             }
-            field_values: list[Sequence[str | None]] = []
+            scalars: list[str | None] = []
             for field in self.fields:
                 binding = bindings.get(field.source_id)
                 values = binding.values if binding is not None else None
-                terms = sorted({v.n3() for v in values}) if values is not None else None
-                # A NULL keeps this focus in the product when a field has no
-                # values. The count still distinguishes empty from unavailable.
-                field_values.append(terms or (None,))
+                terms = sorted({v.n3() for v in values}) if values is not None else []
+                scalars.append(terms[0] if len(terms) == 1 else None)
+                value_rows.extend((result_id, field.name, term) for term in terms)
                 binding_rows.append(
                     (
                         result_id,
@@ -504,11 +455,11 @@ class _Table:
                         focus,
                         field.name,
                         binding.status if binding is not None else "unavailable",
-                        len(terms) if terms is not None else None,
+                        len(terms) if values is not None else None,
                         binding.missing if binding is not None else None,
                     )
                 )
-            shape_rows.append(_shape_rows(result_id, focus, field_values))
+            shape_rows.append((result_id, focus, *scalars))
 
         columns = self.columns
         names = ", ".join(_quote(column) for column, _ in columns)
@@ -523,17 +474,12 @@ class _Table:
             binding_rows,
         )
         db.executemany(
-            f"INSERT INTO {_main_table(self.name)} ({names}) VALUES ({placeholders})",
-            chain.from_iterable(shape_rows),
+            "INSERT INTO main._shifty_result_values VALUES (?, ?, ?)", value_rows
         )
-
-
-def _shape_rows(
-    result_id: str, focus: str, field_values: list[Sequence[str | None]]
-) -> Iterator[tuple[str | None, ...]]:
-    # Property bindings are independent sets. Materialize combinations lazily.
-    for values in product(*field_values):
-        yield (result_id, focus, *values)
+        db.executemany(
+            f"INSERT INTO {_main_table(self.name)} ({names}) VALUES ({placeholders})",
+            shape_rows,
+        )
 
 
 def _compile_tables(
@@ -541,8 +487,6 @@ def _compile_tables(
     name_paths: list[str],
     shape_names: Optional[Sequence[str]],
     shape_query: Optional[str] = None,
-    *,
-    legacy_columns: Optional[dict[str, list[str]]] = None,
 ) -> list[_Table]:
     layout = session._result_database_layout(
         name_paths, list(shape_names) if shape_names is not None else None, shape_query
@@ -550,18 +494,6 @@ def _compile_tables(
     tables = []
     for iri, name, slots in layout:
         _validate_table_name(name)
-        stored_columns = legacy_columns.get(iri) if legacy_columns is not None else None
-        if stored_columns is not None:
-            if len(stored_columns) != len(slots):
-                raise ValueError(
-                    "registered result tables do not match the stored shapes"
-                )
-            slots.sort(key=lambda slot: _legacy_order_key(slot[3], slot[4]))
-            fields = [
-                _Field(slot[0], column) for slot, column in zip(slots, stored_columns)
-            ]
-            tables.append(_Table(name, iri, fields))
-            continue
         slots.sort(
             key=lambda slot: _binding_order_key(_binding_order_value(slot[3]), slot[4])
         )
@@ -573,23 +505,6 @@ def _compile_tables(
         _check_names((column for column, _ in table.columns), ())
         tables.append(table)
     return tables
-
-
-def _legacy_order_key(
-    raw_order: Optional[str], identity: str
-) -> tuple[bool, float, str]:
-    # Existing physical columns were sorted using Rust's f64 parser.
-    if (
-        raw_order is not None
-        and raw_order.isascii()
-        and re.fullmatch(
-            r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", raw_order
-        )
-    ):
-        order = float(raw_order)
-        if math.isfinite(order):
-            return False, order, identity
-    return True, 0.0, identity
 
 
 def _result_id(shape_iri: str, focus: str) -> str:

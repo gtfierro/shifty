@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The experimental SQLite result database now stores one row per focus and
+  shape. Property columns show single values, and `_shifty_result_values`
+  stores every qualifying value. Recreate prerelease databases in a new file
+  by rerunning registration and refresh.
+- C++17 is the supported native interface. The SDK ships the C header for the
+  C++ wrapper's ABI, version 8 for Shifty 0.7. Rebuild C++ applications with
+  matching headers and library. Replace `options.name_path = "sh:name"` with
+  `options.name_paths = {"sh:name"}` to keep using that path alone.
+
 ## 0.7.0-alpha.2
 
 Install Python with `python -m pip install "pyshifty[rdflib]==0.7.0a2"`.

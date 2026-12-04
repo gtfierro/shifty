@@ -6,55 +6,49 @@ Shifty is tested against the official W3C SHACL 1.0 test suite.
 Recorded results
 ----------------
 
-Version **0.6.0-alpha.4**, commit
-`aaaea85 <https://github.com/gtfierro/shifty/commit/aaaea85bd406021f1fd9056a53d5dca7c3b9a53c>`_,
-run on **2026-11-11**:
+Recorded on **2026-12-04** from the **0.7.0-alpha.2** prerelease at
+`27d337a <https://github.com/gtfierro/shifty/commit/27d337adebbe3e8f8264902f380e4f54b0ccb116>`_.
 
 .. list-table::
    :header-rows: 1
-   :widths: 55 15 15 15
+   :widths: 49 12 17 12 10
 
    * - Suite section
      - Passed
+     - Expected failures
      - Failed
      - Errors
    * - SHACL Core (approved)
      - 98
      - 0
      - 0
+     - 0
    * - SHACL-SPARQL (approved)
-     - 22
+     - 21
+     - 1
      - 0
      - 0
    * - SHACL-SPARQL (proposed)
      - 1
      - 0
      - 0
+     - 0
 
-The CLI and Python reports also matched on all 121 cases.
+CLI and Python file-input results matched on all 121 cases. The expected
+failure, ``sparql/pre-binding/unsupported-sparql-002``, covers a difference
+between SHACL 1.0 and 1.2. SHACL 1.0 rejects any ``VALUES`` clause in these
+queries. Shifty follows the SHACL 1.2 rule that rejects ``VALUES`` bindings
+for potentially pre-bound variables such as ``$this``. The case binds an
+unrelated variable.
 
-- :download:`EARL implementation report <../conformance-results/aaaea85/shifty-earl.ttl>`
-- :download:`Per-test results and run metadata (JSON) <../conformance-results/aaaea85/results.json>`
-- :download:`CLI/Python parity results (JSON) <../conformance-results/aaaea85/parity.json>`
-- :download:`Report checksums <../conformance-results/aaaea85/SHA256SUMS>`
+- :download:`EARL implementation report <../conformance-results/27d337a/shifty-earl.ttl>`
+- :download:`Per-test results and run metadata (JSON) <../conformance-results/27d337a/results.json>`
+- :download:`CLI/Python parity results (JSON) <../conformance-results/27d337a/parity.json>`
+- :download:`Report checksums <../conformance-results/27d337a/SHA256SUMS>`
 
-These files come from a `CI run
-<https://github.com/gtfierro/shifty/actions/runs/43076972974>`_ on a clean
-checkout. `Earlier snapshots
-<https://github.com/gtfierro/shifty/tree/main/conformance-results>`_ are kept
-too.
-
-One deliberate failure
-----------------------
-
-Since this run, one SHACL 1.0 test fails on purpose:
-``sparql/pre-binding/unsupported-sparql-002``.
-
-SHACL 1.0 rejects every ``VALUES`` clause in a SHACL-SPARQL query. SHACL 1.2
-rejects it only when it binds a variable that could be pre-bound, such as
-``$this``. Shifty follows 1.2, so it accepts this test's ``VALUES ?any``.
-
-CI records this as an expected failure. The upstream test is left unchanged.
+See the `conformance archive
+<https://github.com/gtfierro/shifty/tree/main/conformance-results>`_ for
+earlier runs and reproduction commands.
 
 What this covers
 ----------------

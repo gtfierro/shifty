@@ -1,19 +1,19 @@
 C++ API reference
 =================
 
-The C++ SDK is a C++17 static library embedding the same Rust engine the CLI,
-Python, and WebAssembly frontends wrap. Parsing, SPARQL, SHACL-AF inference,
-validation, and shape-map extraction all run in Rust; the C++ side is a thin
-RAII layer over a stable C ABI. The public API is a single header,
-``shifty/shifty.hpp``.
+C++17 is Shifty's supported native interface. The SDK embeds the Rust engine
+in a static library and exposes the C++ API through ``shifty/shifty.hpp``. It
+also ships ``shifty/shifty.h``, which defines the C ABI used by the wrapper.
+
+Use both headers and the static library from the same Shifty release. Shifty
+0.7 uses C ABI version 8. See :doc:`../how-to/upgrading-0.7` for the rebuild
+and shape-map migration instructions.
 
 .. list-table::
    :widths: 20 80
 
    * - Language
      - C++17; public header ``shifty/shifty.hpp``
-   * - Stability
-     - Stable, except interfaces explicitly marked experimental
    * - Related
      - :doc:`../install`, :doc:`evidence`, :doc:`shape-maps`
 

@@ -49,12 +49,26 @@ results, conformance verdicts, and report details can therefore differ from 0.6.
 C++ and other bindings
 ----------------------
 
-The C API adds annotation accessors. The C++ ``AlgebraReason`` type gains an
-``annotations`` member; rebuild C++ consumers and update aggregate initializers
-if used. Python reasons and WASM result objects expose annotation values.
+C++17 is Shifty's supported native interface. The SDK ships the C header
+``shifty/shifty.h`` for the ABI used by the C++ wrapper. Shifty 0.7 uses C
+ABI version 8. Rebuild and relink C++ applications with both headers and the
+static library from the same release.
 
-The C ABI is now version 8. Rebuild C and C++ consumers with matching headers
-and library. ``shifty_prepared_validator_shape_map()`` takes an array of
-``ShiftyStringView`` and a count of paths. In C++, replace
-``options.name_path = "sh:name"`` with ``options.name_paths = {"sh:name"}``
-to keep using that path alone.
+Replace ``options.name_path = "sh:name"`` with
+``options.name_paths = {"sh:name"}`` to keep using that path alone. The new
+option takes ordered paths and defaults to ``{"sh:name", "rdfs:label"}``.
+The backing C function ``shifty_prepared_validator_shape_map()`` takes an
+array of ``ShiftyStringView`` and a count of paths.
+
+The C++ ``AlgebraReason`` type gains an ``annotations`` member. Update
+aggregate initializers if used. Python reasons and WASM result objects also
+expose annotation values.
+
+Experimental SQLite result database
+-----------------------------------
+
+Recreate databases from earlier prereleases in a new file by rerunning shape
+and query registration and then refreshing from RDF. Shape tables now store
+one row per focus and display only single values in their property columns.
+Use ``_shifty_result_values`` to read every qualifying value. See
+:doc:`../experimental/result-database/index` for an example.

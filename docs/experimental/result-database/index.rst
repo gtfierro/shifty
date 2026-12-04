@@ -3,13 +3,11 @@ SQLite result database
 
 .. include:: experimental.inc
 
-Shifty can store validation results in a SQLite database. It creates one
-table per node shape and one column per property shape, then adds a row for
-each focus node holding the value nodes that matched each property. Another
-way to think of it is putting the :doc:`shape map <../../reference/shape-maps>`
-results into SQL tables. Because the rows come from the shape map, a focus
-node that fails validation still gets a row, with ``NULL`` wherever a value
-is missing.
+Shifty can store :doc:`shape map <../../reference/shape-maps>` results in
+SQLite. Each node shape gets a table with one row per focus, including foci
+that fail validation. Each property column holds its value when exactly one
+value matched. Fields with zero or multiple matches show ``NULL``. The
+shared ``_shifty_result_values`` table records every matched value.
 
 Here is a shape, written against the `Brick <https://brickschema.org>`_
 ontology, that requires every VAV to have exactly one supply-air temperature
@@ -45,8 +43,8 @@ Pass ``":memory:"``, or nothing, to keep the database in memory instead. Open
 
 ``vav1`` fails the shape because it has no airflow sensor, but its
 temperature sensor still matched, so it gets a row with ``airflow`` left
-``NULL``. ``vav2`` has two airflow sensors and gets a row for each, so use
-``COUNT(DISTINCT focus)`` when you count VAVs.
+``NULL``. ``vav2`` also has ``NULL`` in ``airflow`` because it has two
+matches. ``COUNT(*)`` on the shape table counts the two VAVs once each.
 
 Both properties follow ``brick:hasPoint``, so each column holds only the
 points that match its qualified value shape. Column names come from each
@@ -58,11 +56,19 @@ for its focus node, as described in `Running queries`_.
 Running queries
 ---------------
 
+To list all the airflow sensors, join the VAVs to
+``_shifty_result_values`` on ``result_id`` and filter by ``field_name``:
+
+.. literalinclude:: ../../examples/result-database/airflow.sql
+   :language: sql
+
+.. program-output:: python ../../_ext/result_database_table.py airflow.sql
+   :cwd: ../../examples/result-database
+
 Alongside the shape tables, every refresh records how each focus did against
 its shape in ``_shifty_result_validation``, one row per focus and shape. Each
-of those rows has a ``result_id``, and every row of the shape table carries
-the ``result_id`` of its focus as a foreign key. Both of ``vav2``'s rows share
-one ``result_id``.
+shape row carries the corresponding ``result_id`` as its primary key and as
+a foreign key to the validation row.
 
 To find the VAVs that fail, join the shape table to the validation results:
 
@@ -119,6 +125,8 @@ has no effect, so the script just refreshes the tables.
    lasting change, edit the RDF and refresh.
 
 If a refresh fails, the database keeps the results from the previous one.
+For a file created by an earlier prerelease, rerun shape and query
+registration and refresh against a new SQLite file.
 
 Next steps
 ----------

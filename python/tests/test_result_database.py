@@ -57,19 +57,18 @@ def test_projects_full_and_partial_results():
         )
         assert db.connection.execute("""
             SELECT focus, supply_air_temperature, airflow
-            FROM [ex:VavShape] ORDER BY focus, airflow
+            FROM [ex:VavShape] ORDER BY focus
         """).fetchall() == [
             ("<https://example.org/vav1>", "<https://example.org/sat1>", None),
-            (
-                "<https://example.org/vav2>",
-                "<https://example.org/sat2>",
-                "<https://example.org/flow2>",
-            ),
-            (
-                "<https://example.org/vav2>",
-                "<https://example.org/sat2>",
-                "<https://example.org/flow>",
-            ),
+            ("<https://example.org/vav2>", "<https://example.org/sat2>", None),
+        ]
+        assert db.connection.execute("""
+            SELECT focus, value FROM [ex:VavShape]
+            JOIN _shifty_result_values USING (result_id)
+            WHERE field_name = 'airflow' ORDER BY focus, value
+        """).fetchall() == [
+            ("<https://example.org/vav2>", "<https://example.org/flow2>"),
+            ("<https://example.org/vav2>", "<https://example.org/flow>"),
         ]
         assert db.connection.execute("""
             SELECT focus, conforms FROM _shifty_result_validation
@@ -99,7 +98,7 @@ def test_projects_full_and_partial_results():
         )
 
 
-def test_independent_repeatable_properties_share_one_shape_table():
+def test_independent_repeatable_properties_store_each_value_once():
     shapes = VAV_SHAPES + "ex:VavShape sh:property [ sh:path ex:damper ] ."
     data = (
         VAV_DATA
@@ -115,12 +114,23 @@ def test_independent_repeatable_properties_share_one_shape_table():
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'ex:%'"
         ).fetchall() == [("ex:VavShape",)]
         assert db.connection.execute(
-            "SELECT airflow, damper FROM [ex:VavShape] WHERE focus = ? ORDER BY airflow, damper",
+            "SELECT airflow, damper FROM [ex:VavShape] WHERE focus = ?",
+            ("<https://example.org/vav2>",),
+        ).fetchall() == [(None, None)]
+        assert db.connection.execute(
+            """
+            SELECT field_name, value FROM _shifty_result_values
+            JOIN [ex:VavShape] USING (result_id)
+            WHERE focus = ? ORDER BY field_name, value
+        """,
             ("<https://example.org/vav2>",),
         ).fetchall() == [
-            (f"<https://example.org/{sensor}>", f"<https://example.org/{damper}>")
-            for sensor in ("flow2", "flow")
-            for damper in ("d1", "d2", "d3")
+            ("airflow", "<https://example.org/flow2>"),
+            ("airflow", "<https://example.org/flow>"),
+            ("damper", "<https://example.org/d1>"),
+            ("damper", "<https://example.org/d2>"),
+            ("damper", "<https://example.org/d3>"),
+            ("supply_air_temperature", "<https://example.org/sat2>"),
         ]
 
 
@@ -275,7 +285,10 @@ def test_result_tables_preserve_escaped_literal_values():
         db.refresh(data, infer=False)
         expected = [(literal,) for literal in sorted(literals)]
         assert (
-            db.connection.execute("SELECT p FROM [ex:Shape] ORDER BY p").fetchall()
+            db.connection.execute("""
+                SELECT value FROM [ex:Shape] JOIN _shifty_result_values USING (result_id)
+                WHERE field_name = 'p' ORDER BY value
+            """).fetchall()
             == expected
         )
         assert (
@@ -502,12 +515,20 @@ def test_reopen_and_refresh_replaces_only_managed_rows(tmp_path):
         )
         db.connection.execute("DELETE FROM [ex:VavShape] WHERE airflow IS NOT NULL")
         db.connection.execute("""
+            INSERT INTO _shifty_result_validation VALUES
+            ('0000000000000000', 'ex:MeterShape', 'manual', 1)
+        """)
+        db.connection.execute("""
             INSERT INTO [ex:MeterShape] (result_id, focus)
-            SELECT result_id, 'manual' FROM [ex:MeterShape]
+            VALUES ('0000000000000000', 'manual')
         """)
         db.connection.execute("""
             UPDATE _shifty_result_binding_status SET missing = 100
             WHERE table_name = 'ex:VavShape' AND field_name = 'airflow'
+        """)
+        db.connection.execute("""
+            UPDATE _shifty_result_values SET value = 'manual'
+            WHERE field_name = 'airflow'
         """)
         db.connection.execute("CREATE TABLE notes (note TEXT)")
         db.connection.execute("INSERT INTO notes VALUES ('keep')")
@@ -532,6 +553,9 @@ def test_reopen_and_refresh_replaces_only_managed_rows(tmp_path):
             ("<https://example.org/sat1>", None),
             ("<https://example.org/sat2>", "<https://example.org/flow>"),
         ]
+        assert db.connection.execute("""
+            SELECT value FROM _shifty_result_values WHERE field_name = 'airflow'
+        """).fetchall() == [("<https://example.org/flow>",)]
         assert db.connection.execute("SELECT * FROM notes").fetchall() == [("keep",)]
 
 
@@ -570,6 +594,9 @@ def test_failed_refresh_rolls_back_every_registration():
             SELECT missing FROM _shifty_result_binding_status
             WHERE table_name = 'ex:VavShape' AND field_name = 'airflow' ORDER BY focus
         """).fetchall() == [(1,), (0,)]
+        assert db.connection.execute("""
+            SELECT value FROM _shifty_result_values WHERE field_name = 'airflow'
+        """).fetchall() == [("<https://example.org/flow>",)]
 
 
 def test_extra_values_and_authored_sql_names():
@@ -584,8 +611,14 @@ def test_extra_values_and_authored_sql_names():
     with ResultDatabase() as db:
         db.add_shape_tables(shapes)
         db.refresh(PREFIXES + 'ex:focus ex:p ex:value, "https://example.org/value" .')
+        assert db.connection.execute('SELECT "select" FROM "Points"').fetchall() == [
+            (None,)
+        ]
         assert db.connection.execute(
-            'SELECT "select" FROM "Points" ORDER BY "select"'
+            """
+            SELECT value FROM "Points" JOIN _shifty_result_values USING (result_id)
+            WHERE field_name = 'select' ORDER BY value
+            """
         ).fetchall() == [
             ('"https://example.org/value"',),
             ("<https://example.org/value>",),
@@ -729,14 +762,12 @@ def test_shape_rows_reference_their_validation_result():
         """).fetchall()
         assert failing == [("<https://example.org/vav1>", "<https://example.org/sat1>")]
 
-        # Every row for one focus shares its result's identifier.
         per_focus = db.connection.execute("""
-            SELECT focus, COUNT(*), COUNT(DISTINCT result_id)
-            FROM [ex:VavShape] GROUP BY focus ORDER BY focus
+            SELECT focus, COUNT(*) FROM [ex:VavShape] GROUP BY focus ORDER BY focus
         """).fetchall()
         assert per_focus == [
-            ("<https://example.org/vav1>", 1, 1),
-            ("<https://example.org/vav2>", 2, 1),
+            ("<https://example.org/vav1>", 1),
+            ("<https://example.org/vav2>", 1),
         ]
 
         ids = "SELECT focus, result_id FROM _shifty_result_validation ORDER BY focus"
@@ -751,18 +782,26 @@ def test_shape_rows_reference_their_validation_result():
             )
 
 
-def test_shape_tables_index_result_id_and_reserve_the_index_name():
+def test_shape_rows_have_unique_ids_and_values_reference_bindings():
     with ResultDatabase() as db:
         db.add_shape_tables(VAV_SHAPES)
-        plan = db.connection.execute("""
-            EXPLAIN QUERY PLAN
-            SELECT * FROM [ex:VavShape] WHERE result_id = '0000000000000000'
-        """).fetchall()
-        assert any("_shifty_result_index:ex:VavShape" in row[-1] for row in plan)
-        with pytest.raises(ValueError, match="_shifty_result_index:ex:VavShape"):
-            db.add_query_table(
-                "_shifty_result_index:ex:VavShape", 'SELECT ("x" AS ?x) WHERE {}'
+        db.refresh(VAV_DATA, infer=False)
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+            db.connection.execute(
+                "INSERT INTO [ex:VavShape] SELECT * FROM [ex:VavShape]"
             )
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+            db.connection.execute("""
+                INSERT INTO _shifty_result_values
+                SELECT result_id, 'unknown', 'manual' FROM [ex:VavShape]
+            """)
+        db.connection.execute("DELETE FROM _shifty_result_validation")
+        for table in (
+            "[ex:VavShape]",
+            "_shifty_result_binding_status",
+            "_shifty_result_values",
+        ):
+            assert db.connection.execute(f"SELECT * FROM {table}").fetchall() == []
 
 
 def test_result_ids_follow_the_shape_iri_not_the_table_name():
@@ -1028,57 +1067,22 @@ def test_same_graph_registered_with_different_name_paths_is_stored_once():
         ]
 
 
-def test_refresh_upgrades_registrations_and_keeps_existing_column_names(tmp_path):
-    path = tmp_path / "legacy.sqlite"
-    shapes = (
-        PREFIXES
-        + """
-    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-    ex:S a sh:NodeShape ; sh:targetNode ex:x ; sh:property ex:Z, ex:A .
-    ex:A sh:path ex:first ; sh:name "?!..." ; sh:order 9007199254740993 .
-    ex:Z sh:path ex:second ; sh:name "second" ; sh:order 9007199254740992 .
-    ex:T a sh:NodeShape ; sh:targetNode ex:x ;
-        sh:property [ sh:path ex:p ; rdfs:label "other" ] .
-    """
-    )
+@pytest.mark.parametrize(
+    "setup",
+    [
+        "CREATE TABLE _shifty_result_registrations (id INTEGER PRIMARY KEY)",
+        "CREATE TABLE _shifty_result_schema (version INTEGER); "
+        "INSERT INTO _shifty_result_schema VALUES (999)",
+    ],
+)
+def test_open_rejects_incompatible_schema_without_modifying_the_file(tmp_path, setup):
+    path = tmp_path / "incompatible.sqlite"
     with sqlite3.connect(path) as connection:
-        connection.executescript("""
-            CREATE TABLE _shifty_result_registrations (
-                id INTEGER PRIMARY KEY, shapes TEXT NOT NULL,
-                shapes_digest TEXT NOT NULL, name_paths TEXT NOT NULL
-            );
-            CREATE TABLE _shifty_result_tables (
-                table_name TEXT PRIMARY KEY NOT NULL, shape_iri TEXT NOT NULL UNIQUE,
-                registration INTEGER NOT NULL
-            );
-            CREATE TABLE [ex:S] (result_id TEXT, focus TEXT, field_1 TEXT, second TEXT);
-            CREATE TABLE [ex:T] (result_id TEXT, focus TEXT, other TEXT);
-            INSERT INTO _shifty_result_tables VALUES
-                ('ex:S', 'https://example.org/S', 1),
-                ('ex:T', 'https://example.org/T', 2);
-        """)
-        connection.executemany(
-            "INSERT INTO _shifty_result_registrations VALUES (?, ?, ?, ?)",
-            [(1, shapes, "same", '["sh:name"]'), (2, shapes, "same", '["rdfs:label"]')],
-        )
-    with ResultDatabase(path) as db:
-        db.add_query_table(
-            "properties", "SELECT * WHERE { ?s <http://www.w3.org/ns/shacl#path> ?p }"
-        )
-        db.refresh(PREFIXES + 'ex:x ex:first "a" ; ex:second "z" ; ex:p "value" .')
-        assert _registry_counts(db) == (1, 2)
-        assert db.connection.execute(
-            "SELECT field_1, second FROM [ex:S]"
-        ).fetchone() == (
-            '"a"',
-            '"z"',
-        )
-        assert db.connection.execute("SELECT other FROM [ex:T]").fetchone() == (
-            '"value"',
-        )
-        assert db.connection.execute("SELECT COUNT(*) FROM properties").fetchone() == (
-            3,
-        )
+        connection.executescript(setup)
+    original = path.read_bytes()
+    with pytest.raises(ValueError, match="create a new database file"):
+        ResultDatabase(path)
+    assert path.read_bytes() == original
 
 
 def test_blank_name_path_literals_do_not_shadow_fallbacks():

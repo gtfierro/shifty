@@ -49,15 +49,14 @@ passing properties on a failing VAV. See :doc:`../../reference/shape-maps`.
      - ``NULL``
    * - ``vav2``
      - ``sat2``
-     - ``flow2``
-   * - ``vav2``
-     - ``sat2``
-     - ``flow3``
+     - ``NULL``
 
-Shifty removes duplicate values within each field, then writes every
-combination across fields. An empty field contributes one ``NULL``, keeping
-the focus visible. Two airflow sensors and three dampers yield six rows.
-Use ``COUNT(DISTINCT focus)`` to count VAVs.
+Shifty stores each distinct matched value in ``_shifty_result_values`` with
+its ``result_id`` and ``field_name``. Both ``flow2`` and ``flow3`` appear there
+under ``airflow``. The ``airflow`` cell in the shape table is ``NULL`` for
+both VAVs. The binding status distinguishes zero matches from two matches.
+Two airflow sensors and three dampers for one VAV yield five value rows for
+those fields. Join the values table once per field to query their combinations.
 
 SPARQL adds another table
 -------------------------
@@ -81,14 +80,14 @@ Both kinds of table store RDF terms as N-Triples text, so an IRI or blank
 node can join across tables. Shifty gives distinct blank nodes distinct
 labels within a refresh. Use IRIs to track a node across refreshes.
 
-Validation counts each focus once
----------------------------------
+Tables share a result ID
+------------------------
 
-``vav2`` has two shape rows and one validation row. Shifty gives each
-validation row a ``result_id``, a 64-bit hash of the shape IRI and focus node
-written as 16 hex characters, and writes that ID into every shape row for the
-focus. Binding status is recorded once per ``result_id`` and field. Both
-tables reference the validation row through a foreign key.
+Each focus has one shape row and one validation row. Shifty gives both the
+same ``result_id``, a 64-bit hash of the shape IRI and focus node written as 16
+hex characters. Binding status is recorded once per ``result_id`` and field.
+Shape rows and binding status reference the validation row. Each value row
+references its field's binding status.
 
 .. literalinclude:: ../../examples/result-database/validation.sql
    :language: sql
@@ -96,10 +95,8 @@ tables reference the validation row through a foreign key.
 .. program-output:: python ../../_ext/result_database_table.py validation.sql
    :cwd: ../../examples/result-database
 
-Both of ``vav2``'s shape rows carry ``vav2``'s ``result_id``. Because the ID
-depends only on the shape and focus, a refresh gives the same focus the same
-ID, and renaming the table with ``sql:tableName`` doesn't change it. This is
-also why each shape can feed only one table.
+For an IRI focus, the ID stays consistent across refreshes and table names
+because it depends only on the shape and focus. Each shape feeds one table.
 
 ``minimum_severity`` controls the conformance flag. Shifty replaces the
 result rows in one transaction. A refresh error preserves the previous
