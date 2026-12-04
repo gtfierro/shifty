@@ -2,14 +2,23 @@
 
 ## Unreleased
 
-- The experimental SQLite result database now stores one row per focus and
+## 0.7.0-beta.1
+
+Install the beta with `python -m pip install "pyshifty[rdflib]==0.7.0b1"`.
+CLI binaries are available from the GitHub prerelease. Crates.io publication
+is reserved for the stable release.
+
+- The experimental SQLite result database stores one row per focus and
   shape. Property columns show single values, and `_shifty_result_values`
-  stores every qualifying value. Recreate prerelease databases in a new file
-  by rerunning registration and refresh.
+  stores every qualifying value. Recreate databases from earlier prereleases
+  in a new file by rerunning registration and refresh.
 - C++17 is the supported native interface. The SDK ships the C header for the
   C++ wrapper's ABI, version 8 for Shifty 0.7. Rebuild C++ applications with
   matching headers and library. Replace `options.name_path = "sh:name"` with
   `options.name_paths = {"sh:name"}` to keep using that path alone.
+- The SHACL 1.0 conformance report records 120 passing cases, one expected
+  failure under the SHACL 1.2 `VALUES` rules, and CLI/Python parity on all
+  121 cases.
 
 ## 0.7.0-alpha.2
 
