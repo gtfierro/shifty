@@ -790,6 +790,19 @@ mod tests {
     }
 
     #[test]
+    fn legacy_compact_without_focus_conforms_expands() {
+        let expected = run();
+        let mut encoded = compact(&expected, true).unwrap();
+        for statement in encoded["statements"].as_array_mut().unwrap() {
+            for focus in statement["selected_foci"].as_array_mut().unwrap() {
+                focus.as_object_mut().unwrap().remove("conforms");
+            }
+        }
+        let expanded = expand(&encoded).unwrap();
+        assert_eq!(expanded, expected);
+    }
+
+    #[test]
     fn dangling_and_forward_references_are_rejected() {
         let dangling = json!({
             "v": VERSION,

@@ -726,7 +726,9 @@ def _write_back_derived(
 
     import rdflib
 
-    if isinstance(target, rdflib.ConjunctiveGraph):
+    if isinstance(target, rdflib.Dataset) and hasattr(target, "default_graph"):
+        target = target.default_graph
+    elif isinstance(target, rdflib.ConjunctiveGraph):
         target = target.default_context
 
     labels = {label.rstrip(".") for label in _BNODE_LABEL.findall(ntriples)}

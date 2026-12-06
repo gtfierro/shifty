@@ -93,12 +93,14 @@ Common tasks
      - Write SHACL shapes in a short language of their own, or from Python.
    * - :doc:`Build a repair benchmark <experimental/violation-generation/how-to>`
      - Generate broken graphs with known repairs to evaluate a repair tool.
+   * - :doc:`Project results into SQLite <experimental/result-database/index>`
+     - Query full and partial shape-map bindings and SPARQL tables in SQLite.
 
 .. note::
 
-   Symbolic repair, Shapeshift, and violation generation are
-   **experimental**. Their APIs, and the Shapeshift language, may change in
-   any release; see :doc:`experimental/index`.
+   Symbolic repair, Shapeshift, violation generation, and the SQLite result
+   database are **experimental**. Their APIs, and the Shapeshift language, may
+   change in any release; see :doc:`experimental/index`.
 
 Use the :doc:`tutorials <tutorials/index>` to learn the interfaces,
 :doc:`how-to guides <how-to/index>` for specific tasks, and the

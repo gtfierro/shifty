@@ -74,6 +74,18 @@ def prepare_archive(archive: Path, output: Path, env: dict[str, str]) -> Path:
     with tempfile.TemporaryDirectory(prefix="shifty-sdist-") as temporary:
         staging = Path(temporary)
         with tarfile.open(archive) as source:
+            disallowed = [
+                member.name
+                for member in source.getmembers()
+                if any(
+                    part in {".venv", ".pytest_cache", "__pycache__"}
+                    for part in Path(member.name).parts
+                )
+            ]
+            if disallowed:
+                raise ValueError(
+                    f"Source archive contains excluded paths: {disallowed[:5]}"
+                )
             source.extractall(staging, filter="data")
         roots = list(staging.iterdir())
         if len(roots) != 1 or not roots[0].is_dir():

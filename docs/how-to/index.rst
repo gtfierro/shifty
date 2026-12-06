@@ -19,6 +19,6 @@ values, or embed the browser module. Start with the
 Experimental
 ------------
 
-See :doc:`../experimental/index` for shape authoring, symbolic repair, and
-repair benchmarks. Contributor checks, including the W3C conformance suite,
-are under :doc:`../contributing`.
+See :doc:`../experimental/index` for shape authoring, symbolic repair,
+violation generation, and the SQLite result database. Contributor checks,
+including the W3C conformance suite, are under :doc:`../contributing`.

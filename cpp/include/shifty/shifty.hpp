@@ -1000,11 +1000,14 @@ private:
 
 // ── shape-map class method definitions ───────────────────────────────────────
 
-/// The local name of an IRI: the segment after the last '#', '/', or ':'.
+/// The local name of an IRI: the segment after the last '#', '/', or ':',
+/// tried in that order while preferring a non-empty suffix.
 inline std::string iri_local(const std::string &iri) {
-    const std::size_t pos = iri.find_last_of("#/:");
-    if (pos != std::string::npos && pos + 1 < iri.size()) {
-        return iri.substr(pos + 1);
+    for (const char sep : {'#', '/', ':'}) {
+        const std::size_t pos = iri.rfind(sep);
+        if (pos != std::string::npos && pos + 1 < iri.size()) {
+            return iri.substr(pos + 1);
+        }
     }
     return iri;
 }

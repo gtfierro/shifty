@@ -88,7 +88,10 @@ non-fatal warnings and unsupported-feature diagnostics.
 ``ValidationOptions`` carries ``graph_mode`` (``Data``/``Union``/``UnionAll``),
 ``run_inference``, ``minimum_severity`` (``Severity::Info``/``Warning``/
 ``Violation`` — findings below the threshold stay reported but stop failing
-``conforms()``), ``shape_names`` (limit validation to named entry shapes).
+``conforms()``), ``shape_names`` (limit validation to named entry shapes),
+and ``on_unsupported`` (``UnsupportedPolicy::Error`` by default, or ``Ignore``).
+``AlgebraReason::annotations`` holds ``(property_iri, value_ntriples)`` pairs
+from ``sh:resultAnnotation`` declarations.
 
 Shape maps
 ----------

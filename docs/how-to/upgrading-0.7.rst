@@ -24,6 +24,10 @@ Rust source and serialized IR
   update constructors and exhaustive field patterns. The new annotation fields
   default to empty when deserializing older results. ``ValidationResult`` is
   non-exhaustive and exposes annotations through a field and accessor.
+* ``FocusEvaluation`` adds ``conforms: bool``, recording whether the focus
+  conforms under the run's ``minimum_severity``. Update struct literals. Older
+  JSON results without ``conforms`` still deserialize, defaulting to
+  ``evidence.status() == EvaluationStatus::Pass``.
 * ``NodeExpr`` adds ``PathFrom``. Add a match arm when matching this enum
   exhaustively. ``EvaluationError`` and ``SparqlOperation`` gain variants but
   were already non-exhaustive.
@@ -45,6 +49,25 @@ partial results back to the caller's graph.
 ``sh:expression`` requires exactly the singleton ``{ true }`` for every value
 node. Reports identify the source expression and the failing value node. Rule
 results, conformance verdicts, and report details can therefore differ from 0.6.
+
+SPARQL constraints, custom validators, and ``CONSTRUCT`` rules now allow
+``VALUES`` clauses unless a declared variable collides with a potentially
+pre-bound variable (following SHACL 1.2 instead of SHACL 1.0's blanket ban).
+Queries that failed in 0.6 solely for using ``VALUES`` on an unrelated
+variable will now execute.
+
+Shape maps
+----------
+
+* Python ``shape_map()`` and ``ShapeMap.from_run()`` default ``name_path`` to
+  ``("sh:name", "rdfs:label")`` (exported as
+  ``shifty.shapemap.DEFAULT_NAME_PATHS``) instead of ``"sh:name"`` alone, and
+  ``rdfs:`` resolves without a prefix declaration. Property shapes with only an
+  ``rdfs:label`` now get a ``Binding.name``; pass ``name_path="sh:name"`` to
+  keep the previous behavior.
+* ``Mapping.conforms`` (in Python and C++) now honours ``minimum_severity``,
+  matching ``ShapeMap.conforms``. A focus whose only failures fall below the
+  threshold conforms, while its bindings still report the failure.
 
 C++ and other bindings
 ----------------------

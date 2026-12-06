@@ -93,7 +93,7 @@ Rust
 .. code-block:: toml
 
    [dependencies]
-   shifty-engine = "0.5.1"
+   shifty-engine = "0.7.0"
 
 The engine crate is the same one every frontend wraps; its API documentation is
 on `docs.rs/shifty-engine <https://docs.rs/shifty-engine>`_. The workspace also

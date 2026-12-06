@@ -486,5 +486,44 @@ int main() {
     assert(summary.find("conforms") != std::string::npos);
     assert(summary.find("zone temperature point") != std::string::npos);
 
+    // Default ShapeMapOptions::name_paths tries sh:name then rdfs:label, and
+    // Mapping::conforms() honours minimum_severity.
+    {
+        shifty::PreparedValidator label_validator(R"(
+            @prefix sh: <http://www.w3.org/ns/shacl#> .
+            @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+            @prefix ex: <urn:shifty-smoke-label/> .
+
+            ex:S a sh:NodeShape ;
+                sh:targetClass ex:T ;
+                sh:property [
+                    sh:path ex:p ;
+                    rdfs:label "fallback label" ;
+                    sh:minCount 1 ;
+                    sh:severity sh:Warning
+                ] .
+        )");
+        shifty::Dataset label_data;
+        label_data.load("@prefix ex: <urn:shifty-smoke-label/> . ex:x a ex:T .");
+
+        shifty::ShapeMapOptions default_opts;
+        default_opts.run_inference = false;
+        const auto strict_map = label_validator.shape_map(label_data, default_opts);
+        assert(!strict_map.conforms());
+        const auto &strict_mapping = strict_map.mappings("urn:shifty-smoke-label/S").front();
+        assert(!strict_mapping.conforms());
+        const auto &labeled_binding = strict_mapping.by_name("fallback label");
+        assert(!labeled_binding.ok());
+
+        shifty::ShapeMapOptions threshold_opts;
+        threshold_opts.run_inference = false;
+        threshold_opts.minimum_severity = shifty::Severity::Violation;
+        const auto lenient_map = label_validator.shape_map(label_data, threshold_opts);
+        assert(lenient_map.conforms());
+        const auto &lenient_mapping = lenient_map.mappings("urn:shifty-smoke-label/S").front();
+        assert(lenient_mapping.conforms());
+        assert(!lenient_mapping.by_name("fallback label").ok());
+    }
+
     return 0;
 }

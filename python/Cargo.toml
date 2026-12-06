@@ -5,10 +5,10 @@ edition.workspace = true
 description = "Python bindings for the shifty SHACL engine"
 license = "BSD-3-Clause"
 documentation.workspace = true
-homepage = "https://github.com/gtfierro/shifty"
 repository = "https://github.com/gtfierro/shifty"
+publish = false
 # Keep source archives independent of local reports, examples, and scratch data.
-include = ["src/**", "shifty/**", "Cargo.toml", "pyproject.toml", "README.md", "LICENSE"]
+include = ["/src/**", "/shifty/**", "/Cargo.toml", "/pyproject.toml", "/README.md", "/LICENSE"]
 
 [lib]
 name = "_shifty"

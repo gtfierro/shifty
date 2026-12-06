@@ -162,6 +162,9 @@ when a program consumes the findings directly.
        only ``conforms``.
    * - ``results_text``
      - The findings rendered for a human.
+   * - ``diagnostics``
+     - Non-fatal lowering warnings and unsupported-feature diagnostics from the
+       run.
 
 ``Violation``
 ~~~~~~~~~~~~~
@@ -228,6 +231,10 @@ when a program consumes the findings directly.
        without parsing ``message``.
    * - ``statement_id``
      - The statement this reason belongs to.
+   * - ``annotations``
+     - List of ``(property_iri, value_ntriples)`` pairs produced by
+       ``sh:resultAnnotation`` declarations. Repeated properties preserve
+       distinct values.
    * - ``sparql_diagnostic``
      - Query diagnostic, for a ``ConstraintKind.Sparql`` failure.
 

@@ -2095,7 +2095,7 @@ pub unsafe extern "C" fn shifty_algebra_reason_annotation_value(
         .map_or(empty_view(), |(_, v)| string_view(v))
 }
 
-/// Build configuration-oriented shape bindings/// Build configuration-oriented shape bindings in one call. Evidence is an
+/// Build configuration-oriented shape bindings in one call. Evidence is an
 /// implementation detail here: callers own only the returned shape map.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn shifty_prepared_validator_shape_map(

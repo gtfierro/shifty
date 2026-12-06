@@ -137,6 +137,29 @@ check("version is exported", typeof version() === "string" && version().length >
   check("infer: graph-reading inference guard enables the rule", inferenceCompleted);
 }
 
+// SHACL-AF result annotations are exposed on JS algebra reasons and W3C reports.
+{
+  const prefixes = `@prefix sh: <http://www.w3.org/ns/shacl#> .
+    @prefix ex: <http://ex/> .`;
+  const shapes = `${prefixes}
+    ex:S a sh:NodeShape ; sh:targetNode ex:x ;
+      sh:sparql [
+        sh:select "SELECT $this ?score WHERE { BIND(42 AS ?score) }" ;
+        sh:resultAnnotation
+          [ sh:annotationProperty ex:score ],
+          [ sh:annotationProperty ex:tag ; sh:annotationValue "one", "two" ]
+      ] .`;
+  const data = `${prefixes} ex:x ex:p ex:y .`;
+  const algebra = validate(shapes, data);
+  const annotations = algebra.violations?.[0]?.reasons?.[0]?.annotations ?? [];
+  check("validate exposes result annotations",
+    !algebra.conforms && annotations.length === 3 &&
+    annotations.some(([prop]) => prop === "http://ex/score"));
+  const w3c = validateW3c(shapes, data);
+  check("validateW3c serializes result annotations",
+    !w3c.conforms && w3c.reportTurtle.includes("two"));
+}
+
 if (failures) {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);

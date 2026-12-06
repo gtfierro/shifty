@@ -927,7 +927,7 @@ pub struct EvaluationProgress {
 
 /// One selected focus under one authored statement. The evidence enum makes an
 /// inconsistent status/evidence pairing unrepresentable; `status()` is derived.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FocusEvaluation {
     pub focus: Term,
     pub evidence: Evidence,
@@ -936,6 +936,34 @@ pub struct FocusEvaluation {
     pub conforms: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<EvaluationProgress>,
+}
+
+impl<'de> Deserialize<'de> for FocusEvaluation {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct FocusEvaluationWire {
+            focus: Term,
+            evidence: Evidence,
+            #[serde(default)]
+            conforms: Option<bool>,
+            #[serde(default)]
+            progress: Option<EvaluationProgress>,
+        }
+
+        let wire = FocusEvaluationWire::deserialize(deserializer)?;
+        let conforms = wire
+            .conforms
+            .unwrap_or_else(|| wire.evidence.status() == EvaluationStatus::Pass);
+        Ok(Self {
+            focus: wire.focus,
+            evidence: wire.evidence,
+            conforms,
+            progress: wire.progress,
+        })
+    }
 }
 
 impl FocusEvaluation {
@@ -2634,5 +2662,42 @@ mod tests {
             .map(|kind| kind.as_str())
             .collect::<HashSet<_>>();
         assert_eq!(names.len(), passing.len() + failing.len());
+    }
+
+    #[test]
+    fn focus_evaluation_deserializes_with_or_without_conforms() {
+        let node = Term::NamedNode(NamedNode::new_unchecked("http://ex/x"));
+
+        let mut pass_json = serde_json::to_value(FocusEvaluation {
+            focus: node.clone(),
+            evidence: Evidence::Satisfaction(Satisfaction::Irrefutable { shape: ShapeId(0) }),
+            conforms: true,
+            progress: None,
+        })
+        .unwrap();
+        pass_json.as_object_mut().unwrap().remove("conforms");
+        let pass: FocusEvaluation = serde_json::from_value(pass_json).unwrap();
+        assert!(pass.conforms);
+
+        let fail_value = FocusEvaluation {
+            focus: node.clone(),
+            evidence: Evidence::Failure(Failure::Opaque {
+                result_annotations: Vec::new(),
+                shape: ShapeId(0),
+                node,
+                messages: Vec::new(),
+                diagnostic: None,
+            }),
+            conforms: true,
+            progress: None,
+        };
+        let lenient_json = serde_json::to_value(&fail_value).unwrap();
+        let lenient: FocusEvaluation = serde_json::from_value(lenient_json.clone()).unwrap();
+        assert!(lenient.conforms);
+
+        let mut legacy_fail_json = lenient_json;
+        legacy_fail_json.as_object_mut().unwrap().remove("conforms");
+        let fail: FocusEvaluation = serde_json::from_value(legacy_fail_json).unwrap();
+        assert!(!fail.conforms);
     }
 }
