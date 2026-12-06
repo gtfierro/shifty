@@ -3,7 +3,7 @@
 //! A [`RepairTree`] is a parametric, inspectable description of the repair space
 //! for one violation: an AND/OR/repeat tree whose leaves are graph [`Edit`]s with
 //! typed [`Hole`]s. It is the central artifact a driver fills (see
-//! [`crate::instantiate`]). Every node carries a stable [`NodeId`] so a
+//! [`fn@crate::instantiate`]). Every node carries a stable [`NodeId`] so a
 //! [`crate::Plan`] can address it.
 
 use oxrdf::{NamedNode, Term};

@@ -21,8 +21,8 @@ interface. For usage examples and design explanations, see the
      - The ``pyshifty`` validation, inference, and prepared-validator API.
    * - :doc:`cpp`
      - Stable
-     - The C++17 static library: dataset, prepared validator, evidence
-       sessions, and the shape-map vocabulary.
+     - The C++17 static library: dataset, prepared validator, and the
+       shape-map vocabulary.
    * - :doc:`evidence`
      - Stable
      - The evidence data model: sessions, runs, polarity, projections, and
@@ -37,6 +37,15 @@ interface. For usage examples and design explanations, see the
    * - :doc:`../experimental/repair/reference`
      - Experimental
      - Sessions, templates, holes, plans, deltas, and the validation gate.
+   * - :doc:`../experimental/shapeshift/reference`
+     - Experimental
+     - Shapeshift SHACL mappings, reserved words, and ``shifty shape`` commands.
+   * - :doc:`../experimental/violation-generation/reference`
+     - Experimental
+     - Violation universes, injections, cases, expansion limits, and CLI.
+   * - :doc:`../experimental/result-database/reference`
+     - Experimental
+     - SQLite shape tables, SPARQL query tables, and validation metadata.
 
 ``Stable`` means compatibility is intended across minor releases.
 ``Experimental`` APIs may change as their semantics and use cases settle.

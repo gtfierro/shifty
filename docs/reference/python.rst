@@ -30,7 +30,10 @@ Every entry point accepts the same input type, written ``GraphInput`` below:
 
 A ``list`` or ``tuple`` of these is merged at the triple level first.
 
-Paths are parsed directly in Rust. A directory raises ``IsADirectoryError``.
+Paths are parsed directly in Rust: ``.nt`` / ``.ntriples`` files are read as
+N-Triples, and other paths, strings, and bytes are read as Turtle. For other
+RDF serializations (such as RDF/XML or JSON-LD), parse into an ``rdflib.Graph``
+first and pass that graph. A directory raises ``IsADirectoryError``.
 A missing RDF-looking filename such as ``shapes.ttl`` raises
 ``FileNotFoundError``. Long or multiline strings are read as Turtle. These
 rules apply to every list or tuple member.
@@ -236,7 +239,11 @@ when a program consumes the findings directly.
        ``sh:resultAnnotation`` declarations. Repeated properties preserve
        distinct values.
    * - ``sparql_diagnostic``
-     - Query diagnostic, for a ``ConstraintKind.Sparql`` failure.
+     - A ``SparqlDiagnostic`` for a ``ConstraintKind.Sparql`` failure (or
+       ``None``), exposing ``query`` (executed SPARQL), ``bindings``
+       (``list[tuple[str, str]]``), ``results`` (``list[list[tuple[str, str]]]``),
+       and ``fallback_reason`` (``str | None`` when Spareval ran instead of
+       the native executor).
 
 ``ConstraintKind``
 ~~~~~~~~~~~~~~~~~~
@@ -399,10 +406,10 @@ partial bindings for non-conforming nodes, see :doc:`shape-maps`.
 Diagnostics
 -----------
 
-``PreparedValidator``, ``EvidenceSession``, ``RepairSession``,
-``InferResult``, and — since 0.5 — the ``AlgebraResult`` returned by
-``validate_algebra()`` all expose ``.diagnostics`` for **non-fatal** lowering
-warnings and unsupported features.
+``PreparedValidator``, ``EvidenceSession``, ``InferResult``,
+``shifty.experimental.repair.RepairSession``, and — since 0.5 — the
+``AlgebraResult`` returned by ``validate_algebra()`` all expose
+``.diagnostics`` for **non-fatal** lowering warnings and unsupported features.
 
 ``validate()`` and ``PreparedValidator.validate()`` return the
 ``(conforms, report_graph, results_text)`` tuple, which has
@@ -434,3 +441,9 @@ report. A completed run with constraint violations still returns an ordinary
 non-conforming result. This applies to free functions, prepared validation,
 property witnesses, and evidence evaluation. Invalid inputs and shapes remain
 ``ValueError`` exceptions. See :doc:`../how-to/upgrading-0.6`.
+
+Version
+-------
+
+``shifty.version()`` and ``shifty.__version__`` return the Cargo workspace
+version string of the compiled engine (for example, ``"0.7.0"``).

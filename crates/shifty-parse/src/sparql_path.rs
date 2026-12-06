@@ -1,5 +1,5 @@
 //! Parse a SPARQL 1.1 property path expression (the `Path` production, SPARQL
-//! 1.1 §18.2 grammar rules [88]-[94]) into the [`Path`] algebra.
+//! 1.1 §18.2 grammar rules `[88]`–`[94]`) into the [`Path`] algebra.
 //!
 //! This exists as its own small recursive-descent parser rather than reusing
 //! `spargebra`'s query parser: `spargebra` lowers a parsed `SELECT ?s <path>

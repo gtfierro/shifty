@@ -49,7 +49,7 @@ Two validation interfaces:
 
 Graph inputs
 ~~~~~~~~~~~~
-All three functions accept any of:
+All entry points accept any of:
 
 * :class:`rdflib.Graph`       — serialized as its namespace declarations
                                 followed by an N-Triples body: valid Turtle
@@ -1037,8 +1037,8 @@ def delta_from_graph(
     type assertion and properties — instead of binding a single hole. Pass an
     :class:`rdflib.Graph` or Turtle text for the triples to ``add`` and/or
     ``delete``. The result gates and applies exactly like a synthesized delta, so
-    :meth:`RepairSession.gate` still rejects a patch that doesn't make sound
-    progress.
+    :meth:`shifty.experimental.repair.RepairSession.gate` still rejects a patch
+    that doesn't make sound progress.
 
     ``add`` and ``delete`` each also accept a list (or tuple) of such inputs;
     the members are unioned at the RDF triple level before the delta is built.
@@ -1122,6 +1122,27 @@ class EvidenceSession:
         on_unsupported: str = "error",
         base: Optional[str] = None,
     ) -> None:
+        """Prepare an immutable shapes/data snapshot for evidence queries.
+
+        Parameters
+        ----------
+        shacl_graph:
+            SHACL shapes graph (any :data:`GraphInputs`).
+        data_graph:
+            Data graph to evaluate, or ``None`` if shapes and data share
+            *shacl_graph*.
+        infer:
+            Run SHACL-AF rules to a fixed point before indexing (default
+            ``True``).
+        graph_mode:
+            ``"union"`` (default), ``"data"``, or ``"union-all"``.
+        on_unsupported:
+            ``"error"`` (default) rejects partially supported features;
+            ``"ignore"`` runs best effort and records them in
+            :attr:`diagnostics`.
+        base:
+            Base IRI for resolving relative IRIs while parsing.
+        """
         shapes = _to_rdf_input(_coalesce_graph_input(shacl_graph))
         data = (
             _to_rdf_input(_coalesce_graph_input(data_graph))
@@ -1320,6 +1341,10 @@ def validate(
     sort_results:
         Whether to sort validation results by severity and focus node
         (default ``True``).
+    on_unsupported:
+        ``"error"`` (default) rejects partially supported features.
+        ``"ignore"`` runs best effort and emits a
+        :class:`ShaclDiagnosticWarning` for each diagnostic.
     base:
         Base IRI for resolving relative IRIs in the inputs.
 
@@ -1389,8 +1414,9 @@ def validate_algebra(
 
     Parameters
     ----------
-    data_graph, shacl_graph, graph_mode, shape_names, infer, in_place, base:
-        Same as :func:`validate`.
+    data_graph, shacl_graph, graph_mode, shape_names, infer, in_place, sort_results, on_unsupported, base:
+        Same as :func:`validate`. Non-fatal diagnostics are returned in
+        ``AlgebraResult.diagnostics`` rather than emitted as warnings.
     minimum_severity:
         Lowest level that makes ``conforms`` false: ``"info"`` (default),
         ``"warning"``, or ``"violation"``. All findings remain available in

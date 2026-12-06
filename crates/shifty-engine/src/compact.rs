@@ -1,4 +1,4 @@
-//! Compact, lossless encoding of an [`EvidenceRun`](crate::EvidenceRun).
+//! Compact, lossless encoding of an [`EvidenceRun`].
 //!
 //! Full evidence is large for three measured reasons, and they dominate on
 //! different corpora:

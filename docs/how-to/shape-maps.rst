@@ -131,10 +131,10 @@ rendered strings, so an IRI and a literal with the same text cannot be confused:
    value.n3()                         # <http://example.org/sat-1>
    Literal("12", "http://www.w3.org/2001/XMLSchema#integer").to_python()   # 12
 
-``Term.parse()`` reads N-Triples spelling, ``.n3()`` writes it,
+``shifty.terms.parse()`` reads N-Triples spelling, ``.n3()`` writes it,
 ``Literal.to_python()`` converts common numeric and boolean datatypes and leaves
-anything unrecognised in its lexical form, and ``Term.to_rdflib()`` is available
-when ``rdflib`` is installed.
+anything unrecognised in its lexical form, and ``.to_rdflib()`` is available on
+each term when ``rdflib`` is installed.
 
 Find a node across profiles
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

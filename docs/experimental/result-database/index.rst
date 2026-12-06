@@ -139,9 +139,13 @@ Next steps
        rename tables and columns, and decide what counts as conforming.
    * - :doc:`how-it-works`
      - How Shifty turns shapes and data into tables and rows.
+   * - :doc:`reference`
+     - Python signatures, SQLite table and view schemas, and ``sql:``
+       annotations.
 
 .. toctree::
    :hidden:
 
    advanced
    how-it-works
+   reference

@@ -53,7 +53,7 @@ conforms, report_graph, results_text = shifty.validate(data, shapes)
 
 The first call returns typed violations and reasons. The second returns a
 W3C `sh:ValidationReport` graph and text. Both take data first and shapes
-second. See [validation interfaces](https://shifty.gtf.fyi/explanation/validation-interfaces.html)
+second. See [validation interfaces](https://shifty.gtf.fyi/explanation/architecture.html#architecture-result-paths)
 for the reporting tradeoffs and the [API reference](https://shifty.gtf.fyi/reference/python.html)
 for accepted arguments.
 

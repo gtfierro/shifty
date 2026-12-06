@@ -8,8 +8,7 @@ linked to both the authored SHACL statement and its normalized algebra.
    :widths: 20 80
 
    * - Frontends
-     - Python ``EvidenceSession``, Rust ``PreparedEvidenceValidator``, and C++
-       ``EvidenceSession``
+     - Python ``EvidenceSession`` and Rust ``PreparedEvidenceValidator``
    * - Stability
      - Stable
    * - Related
@@ -47,11 +46,13 @@ exactly one polarity. Three states are therefore observably different:
 .. code-block:: python
 
    shifty.EvidenceSession(shacl_graph, data_graph=None, *,
-                          infer=True, graph_mode="union", base=None)
+                          infer=True, graph_mode="union",
+                          on_unsupported="error", base=None)
 
 Parsing, lowering, optional inference, dataset indexing, and SPARQL preparation
 happen in the constructor and are retained, so reuse the session rather than
-rebuilding it.
+rebuilding it. ``session.diagnostics`` exposes any non-fatal lowering warnings
+and unsupported-feature diagnostics from preparation.
 
 .. list-table::
    :widths: 22 78
@@ -65,6 +66,8 @@ rebuilding it.
    * - ``graph_mode``
      - ``"union"`` (default), ``"data"``, or ``"union-all"`` — the graph
        visible to paths, class hierarchy, and SPARQL.
+   * - ``on_unsupported``
+     - ``"error"`` (default) or ``"ignore"``. See :doc:`feature-support`.
    * - ``base``
      - Base IRI used while parsing relative IRIs.
 
@@ -82,9 +85,9 @@ Methods
    statement whose selector produced ``selected_foci=[]``.
 
 ``minimum_severity``
-   Which failures make ``run.conforms`` false. Evidence is still materialized
-   for pairs below the threshold, so a run can conform while containing a
-   ``fail`` row.
+   Which failures make ``run.conforms`` and each ``FocusEvaluation.conforms``
+   false. Evidence is still materialized for pairs below the threshold, so a
+   run or focus can conform while containing a ``fail`` row.
 
 ``sort_results``
    When true (the default), statements are ordered by source statement id and
@@ -92,14 +95,50 @@ Methods
 
 .. code-block:: python
 
+   session.validate_conformance(*, shape_names=None) -> ConformanceRun
+   session.find_failures(*, shape_names=None) -> tuple[ConformanceRun, list[SelectedPair]]
+   session.explain(pair) -> EvidenceRun
+   session.explain_canonical(pair) -> EvidenceRun
+   session.constraints() -> dict
+   session.revalidate(delta, *, infer=None, shape_names=None,
+                      minimum_severity="info", sort_results=True) -> EvidenceRun
    session.evidence_for(focus, constraint_id) -> EvidenceNode
 
-Evidence for one focus against one **normalized** constraint id — any
-constraint in the run's catalog, not only a statement's top shape. The returned
-node exposes ``status``, ``evidence_kind``, ``kind``, ``constraint_id``,
-``to_dict()``, and ``to_json()``. No target selection is involved, so a focus
-that no statement selects still yields well-defined evidence. This is the
-drill-down for children a canonical failure elided.
+``validate_conformance``
+   Decides every selected pair without materializing evidence. Returns a
+   ``ConformanceRun`` with ``conforms``, ``selected_pairs``, ``passed``, and
+   ``failed`` (``bool(run)`` equals ``run.conforms``). ``minimum_severity``
+   does not apply because no failure evidence is constructed.
+
+``find_failures``
+   Runs the same pass as ``validate_conformance`` and returns a
+   ``SelectedPair`` handle for each failing pair (exposing ``focus``,
+   ``normalized_statement``, and ``source_statements``).
+
+``explain`` / ``explain_canonical``
+   Materializes evidence for one ``SelectedPair`` (from ``find_failures`` or
+   an earlier run over this snapshot) as an ``EvidenceRun`` without re-running
+   target selection. ``explain_canonical`` omits the authored-statement
+   progress view. Neither embeds the constraint catalog in serialized output;
+   take it once from ``constraints()``.
+
+``constraints``
+   Returns the source and normalized constraint catalogs for this snapshot —
+   also accepted as the ``catalog`` argument of ``shifty.expand_evidence``.
+
+``revalidate``
+   Evaluates ``G ⊕ ΔG`` — this session's graph with a ``RepairDelta`` applied
+   — without mutating the session's snapshot. ``infer`` defaults to the
+   session's own setting; pass ``False`` to patch the already-inferred graph
+   without re-running rules.
+
+``evidence_for``
+   Evidence for one focus against one **normalized** constraint id — any
+   constraint in the run's catalog, not only a statement's top shape. The
+   returned ``EvidenceNode`` exposes ``status``, ``evidence_kind``, ``kind``,
+   ``constraint_id``, ``to_dict()``, and ``to_json()``. No target selection is
+   involved, so a focus that no statement selects still yields well-defined
+   evidence. This is the drill-down for children a canonical failure elided.
 
 Objects and fields
 ------------------
@@ -112,16 +151,21 @@ Objects and fields
      - Fields
    * - ``EvidenceRun``
      - ``conforms``, ``statements``; ``bool(run)`` equals ``run.conforms``;
-       ``to_dict()``, ``to_json()``, ``to_compact_json(include_catalog)``,
-       ``to_compact_dict(include_catalog)``
+       lookup helpers ``results_for(focus)``, ``failures_for(focus)``,
+       ``satisfactions_for(focus)``, ``failure_for(focus, statement=None)``,
+       ``satisfaction_for(focus, statement=None)``, ``covered_shapes()``,
+       ``results_for_shape(shape_iri)``, ``failures_for_shape(shape_iri)``,
+       ``satisfactions_for_shape(shape_iri)``; serialization ``to_dict()``,
+       ``to_json()``, ``to_compact_json(include_catalog=True)``,
+       ``to_compact_dict(include_catalog=True)``
    * - ``StatementEvaluation``
      - ``source_statement_id``, ``normalized_statement_id``,
        ``source_constraint_id``, ``normalized_constraint_id``,
        ``constraint_kind``, ``constraint``, ``selector``, ``shape_name``,
        ``target``, ``selected_foci``
    * - ``FocusEvaluation``
-     - ``focus``, ``status``, ``evidence``, ``satisfaction``, ``failure``,
-       ``progress``
+     - ``focus``, ``status``, ``conforms``, ``evidence``, ``satisfaction``,
+       ``failure``, ``progress``
    * - ``Satisfaction`` / ``Failure``
      - the evidence tree, its projections, serialization, and ``explain()``
 
@@ -275,7 +319,7 @@ Rust API
        &parsed.schema,
        ValidationGraphMode::Union,
    )?;
-   let run = prepared.validate(&ValidationOptions::default());
+   let run = prepared.validate(&ValidationOptions::default())?;
 
    for statement in &run.statements {
        for focus in &statement.selected_foci {

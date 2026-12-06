@@ -2,6 +2,88 @@
 
 ## Unreleased
 
+## 0.7.0
+
+Shifty 0.7.0 expands SHACL-AF support with hierarchical execution ordering,
+shared graph-aware SHACL functions, reusable `sh:SPARQLTargetType` targets,
+result annotations, fresh blank nodes in CONSTRUCT rules, SHACL 1.2 `VALUES`
+collision handling, multi-path shape-map naming, and an experimental SQLite
+result database. Install Python with
+`python -m pip install "pyshifty[rdflib]==0.7.0"` or the CLI with
+`cargo install shifty-cli --version 0.7.0`.
+
+See the [0.7 upgrade guide](https://shifty.gtf.fyi/how-to/upgrading-0.7.html)
+before migrating from 0.6.x.
+
+### Compatibility changes
+
+- Rust public IR and result types gain new fields: `Rule.order` changes from
+  `Option<i64>` to `Option<Order>` (serialized as decimal strings), `Rule`
+  adds `source`, `owner`, and `shape_order`, `EngineOptions` adds
+  `max_inference_iterations`, `SparqlConstraint` adds `annotations`,
+  `SparqlTarget` adds `extra_bindings`, `FunctionDef` adds `optional_params`,
+  `Reason` adds `annotations`, `FocusEvaluation` adds `conforms`, and
+  `NodeExpr` adds `PathFrom`.
+- SHACL-AF execution orders shapes before their rules, supports decimal orders
+  on shapes, rules, and function parameters, and isolates tied shapes, rules,
+  and focus nodes from each other's additions. Inference fails after 1,000
+  passes by default (`max_iterations` in Python,
+  `EngineOptions.max_inference_iterations` in Rust) without partial writeback.
+- `sh:expression` constraints require exactly `{ true }` at every value node
+  and report the source expression and failing value.
+- SPARQL constraints, custom validators, and CONSTRUCT rules follow SHACL 1.2's
+  narrower `VALUES` rule: `VALUES` is allowed unless a declared variable
+  collides with a potentially pre-bound variable.
+- Shape-map `name_path` accepts an ordered list of property paths and defaults
+  to `("sh:name", "rdfs:label")` (`shifty.shapemap.DEFAULT_NAME_PATHS`) instead
+  of `"sh:name"` alone, with `rdfs:` resolving without a prefix declaration.
+  Pass `name_path="sh:name"` to retain the previous behavior.
+- C++17 is the supported native interface. The C ABI is version 8: rebuild and
+  relink C++ applications with matching headers and library. Replace
+  `options.name_path = "sh:name"` with `options.name_paths = {"sh:name"}`.
+  `AlgebraReason` gains `annotations`.
+
+### Added
+
+- Experimental SQLite result database (`shifty.experimental.result_database`),
+  projecting shape maps and SPARQL `SELECT` queries into SQLite tables with
+  atomic refreshes, one row per focus and shape, single-valued property
+  columns, `_shifty_result_values` for all matched values, and validation /
+  binding-status metadata tables.
+- SHACL-AF result annotations (`sh:resultAnnotation`) on SPARQL constraints
+  and custom validators, exposed in W3C reports, Python `Reason.annotations`,
+  C++ `AlgebraReason::annotations`, WASM algebra reasons, and evidence.
+- Reusable `sh:SPARQLTargetType` targets with prefix declarations, required and
+  optional parameters, and shared execution across validation, reporting,
+  evidence, and inference.
+- Unified SHACL function execution across node expressions and SPARQL queries,
+  supporting nested calls and graph reads against the current data/shapes
+  snapshot (bounded to 32 recursive levels).
+- Fresh blank-node creation in SHACL-AF CONSTRUCT rules, and function calls
+  plus `sh:nodes` support in path node expressions.
+- `Mapping.conforms` (Python and C++) and `FocusEvaluation.conforms` honour
+  `minimum_severity`.
+
+### Performance and fixes
+
+- Reduced inference snapshot overhead by sharing one read snapshot across tied
+  shapes with no intermediate rule-order groups, indexing rule access lookups,
+  and batching deterministic string-expression CONSTRUCT rules.
+- Improved diagnostics: rule execution errors and invalid SPARQL constraint /
+  rule diagnostics name the enclosing shape.
+- Updated the Python extension to PyO3 0.30 and verified offline locked source
+  distribution builds.
+- Restored the engine comparison benchmark for pyshifty, pySHACL, and
+  TopQuadrant on the Brick and 223P suites.
+
+### Documentation and conformance
+
+- Added the 0.7 upgrade guide, SQLite result database guides and reference,
+  and expanded CLI, C++, Python, evidence, shape-map, and browser reference
+  documentation; cleared all `cargo doc` warnings across the workspace.
+- W3C SHACL 1.0 conformance records 120 passing cases, one expected failure
+  under the SHACL 1.2 `VALUES` rule, and CLI/Python parity on all 121 cases.
+
 ## 0.7.0-alpha.3
 
 Install the alpha with `python -m pip install "pyshifty[rdflib]==0.7.0a3"`.

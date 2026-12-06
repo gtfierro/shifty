@@ -2,7 +2,7 @@
 //!
 //! This crate is the **library API surface** for symbolic repair: the
 //! [`RepairTree`] IR (a parametric, inspectable description of a violation's
-//! repair space), a driver's [`Plan`] of choices, and [`instantiate`] to turn a
+//! repair space), a driver's [`Plan`] of choices, and [`fn@instantiate`] to turn a
 //! plan into concrete graph edits ([`GraphDelta`]).
 //!
 //! It is a pure, leaf crate — it depends only on the algebra IR and `oxrdf`, and

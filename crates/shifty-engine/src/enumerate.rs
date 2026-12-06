@@ -9,7 +9,7 @@
 //! by reuse).
 //!
 //! Like every driver, it decides nothing the library doesn't expose: it only
-//! composes [`instantiate`], [`candidates`], and [`gate`].
+//! composes [`fn@instantiate`], [`candidates`], and [`gate`].
 
 use crate::ValidationError;
 use crate::gate::{RepairOutcome, apply, gate};

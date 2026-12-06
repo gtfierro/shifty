@@ -42,20 +42,30 @@ Serve the generated ``pkg/`` directory beside a page with a module script:
 
 ``graphMode`` defaults to ``"union"``, matching Python and CLI validation. Pass
 ``"data"`` to evaluate only the data graph. Inference and sorting default to
-``true`` whether options are omitted, ``null``, or ``{}``. Unsupported features
-reject the call by default; ``onUnsupported: "ignore"`` requests best effort. The
-`crate README <https://github.com/gtfierro/shifty/blob/main/crates/shifty-wasm/README.md>`_
-covers the remaining options and build prerequisites. The other exports are:
+``true`` whether options are omitted, ``null``, or ``{}``. ``shapeNames``
+(alias ``entryShapeNames``) restricts validation to named entry-point shape
+IRIs while referenced helper shapes are still evaluated normally. Unsupported
+features reject the call by default; ``onUnsupported: "ignore"`` requests best
+effort. The `crate README
+<https://github.com/gtfierro/shifty/blob/main/crates/shifty-wasm/README.md>`_
+covers the remaining options and build prerequisites. The exported functions
+are:
 
 .. list-table::
-   :widths: 34 66
+   :widths: 36 64
    :header-rows: 1
 
    * - Function
      - Returns
+   * - ``version()``
+     - Package version string.
    * - ``validate(shapesRdf, dataRdf, options)``
      - ``{ conforms, violations, resultsText, diagnostics }`` — the structured
-       algebra findings.
+       algebra findings. Each violation has ``focusNode``, ``shapeName``,
+       ``severity``, and ``reasons``; each reason has ``value``, ``path``,
+       ``message``, optional ``authorMessage`` (resolved ``sh:message`` —
+       prefer ``authorMessage ?? message``), ``severity``, and ``annotations``
+       (``[propertyIri, ntriplesTerm]`` pairs).
    * - ``validateW3c(shapesRdf, dataRdf, options)``
      - ``{ conforms, reportTurtle, resultsText, diagnostics }`` — a W3C
        ``sh:ValidationReport``.
@@ -65,6 +75,9 @@ covers the remaining options and build prerequisites. The other exports are:
    * - ``ntriplesToTurtle(ntriples)``
      - Re-serializes a graph held only as N-Triples, without re-running the
        engine.
+   * - ``rdfToTurtle(text, contentType?, url?)``
+     - Parses RDF with optional content-type and URL format hints and
+       re-serializes it as Turtle.
 
 ``diagnostics`` contains non-fatal unsupported-feature and rule-execution
 messages. Invalid shapes, including malformed or unresolved SPARQL prefixes,

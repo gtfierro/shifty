@@ -5,7 +5,7 @@
 //! validate — returning either the structured "algebra" findings or a W3C
 //! `sh:ValidationReport` (Turtle + human-readable text).
 //!
-//! The three entry points ([`validate`], [`validate_w3c`], [`infer`]) take
+//! The three core entry points ([`validate`], [`validate_w3c`], [`infer_js`]) take
 //! RDF strings and a small options object. Shapes and data may be supplied
 //! as one combined graph (pass `null`/`""` for `data_ttl`) or as two separate
 //! graphs.

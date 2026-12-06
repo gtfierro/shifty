@@ -1,7 +1,7 @@
 //! How much an [`EvidenceRun`] shares across independently addressable
 //! validation results.
 //!
-//! [`compact`](crate::compact) answers a question about *bytes*: how much of a
+//! [`compact`](mod@crate::compact) answers a question about *bytes*: how much of a
 //! serialized run collapses under hash-consing. This module answers a question
 //! about *work*: how much of the derivation is reached from more than one
 //! addressable result, and whether a judgment determines its own evidence. The
@@ -107,7 +107,7 @@ pub struct ResultSharing {
     pub divergent_keys: usize,
     /// Occurrences belonging to a divergent key.
     pub divergent_occurrences: usize,
-    /// Distinct payloads summed over keys, saturating at [`PAYLOAD_CAP`].
+    /// Distinct payloads summed over keys, saturating at the per-key cap (`PAYLOAD_CAP`).
     pub distinct_payloads_per_key: usize,
     /// Keys whose distinct-payload count saturated.
     pub keys_over_payload_cap: usize,

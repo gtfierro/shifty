@@ -147,9 +147,10 @@ Partial support
 
 A ⚠️ feature has partial support and may produce incorrect results.
 ``on_unsupported`` controls how these features are handled. It is set through
-``EngineOptions`` in Rust, and a keyword on
-``validate``, ``validate_algebra``, ``infer``, and ``PreparedValidator`` in
-Python:
+``EngineOptions`` in Rust, ``--on-unsupported`` on ``shifty validate``,
+``ValidationOptions::on_unsupported`` in C++, ``onUnsupported`` in JavaScript,
+and a keyword on ``validate``, ``validate_algebra``, ``infer``,
+``PreparedValidator``, and ``EvidenceSession`` in Python:
 
 ``"ignore"``
    Best effort for partially supported features. It does not suppress query

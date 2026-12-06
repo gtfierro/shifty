@@ -7,7 +7,8 @@
 //! execution mode must agree with this oracle.
 //!
 //! [`mod@validate`] owns semantic satisfaction and is the correctness oracle.
-//! [`mod@infer`] owns least-fixpoint rule execution over a mutable context.
+//! The private `infer` module owns least-fixpoint rule execution over a mutable
+//! context.
 //! [`frozen`], the private native executor, and private SPARQL façade form the
 //! indexed/read-only fast path used after inference. [`evidence`] and [`witness`]
 //! turn oracle conclusions into source-oriented coverage and repair-oriented

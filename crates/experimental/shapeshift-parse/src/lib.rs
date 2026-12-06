@@ -8,7 +8,7 @@
 //!
 //! - [`parse`] turns `.shm` text into the AST, with line-level error
 //!   recovery and diagnostics written for people new to RDF.
-//! - [`format`] parses and re-renders a file canonically, preserving comments
+//! - [`fn@format`] parses and re-renders a file canonically, preserving comments
 //!   and docstrings.
 //!
 //! The parser is hand-written rather than generated so its error messages can

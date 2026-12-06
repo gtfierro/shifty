@@ -9,7 +9,7 @@
 //!    node and testing `∃π.test(c)`, we seed *backward* from the constant
 //!    (`pred(c, π)`).
 //! 2. **Cost-based ordering** — `And`/`Or` children are reordered cheapest-first
-//!    using a static [cost model](shape_cost), so the short-circuiting evaluator
+//!    using a static cost model, so the short-circuiting evaluator
 //!    rejects/accepts on cheap atoms before walking expensive paths.
 //!
 //! Data-aware selectivity, path compilation, and the plan executor come next.

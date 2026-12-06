@@ -275,8 +275,8 @@ const NOT_RECURSIVE: &str = "not this same shape (recursive)";
 /// as the universal it is, and leaves render in the formalism's notation. The
 /// result never contains an `@id` slot reference — an arena index is an internal
 /// identifier and is meaningless outside a debugging dump. Expansion stops only
-/// where it must: a shape that encloses itself renders as [`RECURSIVE`], and
-/// text past [`DESCRIBE_BUDGET`] is elided with `…`. Prefer this over
+/// where it must: a shape that encloses itself renders as `RECURSIVE`, and
+/// text past `DESCRIBE_BUDGET` is elided with `…`. Prefer this over
 /// [`shape_to_string`] when the reader wants the *whole* constraint, not a
 /// one-level form with pointers.
 pub fn describe_shape(arena: &ShapeArena, id: ShapeId) -> String {
@@ -323,15 +323,13 @@ pub fn describe_shapes_in(arena: &ShapeArena, ids: &[ShapeId], px: &Prefixes) ->
 }
 
 /// Describe the *positive* requirement `¬ψ` for an NNF shape `ψ` — the
-/// reporting-side inverse of the optimizer's NNF negation ([`normalize`]'s
+/// reporting-side inverse of the optimizer's NNF negation (`shifty_opt::normalize`'s
 /// `mk_not`). A universal `∀π.φ` is stored as `∃≤0 π.¬φ`; when it fails, each
 /// offending value satisfies `ψ = ¬φ`, so what it *should* satisfy is `φ = ¬ψ`.
 /// This renders that `φ` in [`describe_shape`]'s vocabulary rather than echoing
 /// the machine's double-negated `ψ` (e.g. `∃≤0 rdf:type/… . test(C)` ⇒
 /// `instance of C`, a complemented `nodeKind` ⇒ the original kinds), under the
 /// same no-slot-references guarantee.
-///
-/// [`normalize`]: fn@crate::normalize
 pub fn describe_negation(arena: &ShapeArena, id: ShapeId) -> String {
     describe_negation_in(arena, id, &Prefixes::default())
 }

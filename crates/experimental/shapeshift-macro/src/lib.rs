@@ -11,7 +11,7 @@
 //! the arena:
 //!
 //! - [`ast`] — the serializable AST, the interchange format between layers.
-//! - [`build`] — two-phase construction of named shapes, template expansion
+//! - [`mod@build`] — two-phase construction of named shapes, template expansion
 //!   with inferred parameter sorts, provenance, and build-time admission.
 //! - [`groups`] — path aliases and field groups, rewritten into field lines.
 //! - [`display`] — AST back to canonical text (the formatter's back half).

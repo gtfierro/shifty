@@ -143,8 +143,8 @@ pub fn refused_components(arena: &ShapeArena) -> Vec<RefusedComponent> {
 
 /// A directed closed walk with net-negative polarity inside `members`.
 ///
-/// In a strongly connected component, the undirected sign test of
-/// [`sign_balanced`] fails exactly when some directed closed walk is negative,
+/// In a strongly connected component, the undirected sign test
+/// (`sign_balanced`) fails exactly when some directed closed walk is negative,
 /// so a breadth-first search over `(shape, parity)` pairs from each member
 /// finds one whenever the component was refused. Starts are tried in id order,
 /// and BFS returns the shortest walk from that start, which keeps reports

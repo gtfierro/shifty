@@ -41,10 +41,10 @@ enum Command {
 
 #[derive(Args)]
 struct RepairArgs {
-    /// Turtle shapes file(s) or URL(s) (repeatable).
+    /// RDF shapes file(s) or URL(s) (repeatable).
     #[arg(long, value_name = "SHAPES", required = true, action = clap::ArgAction::Append)]
     shapes: Vec<String>,
-    /// Turtle data file(s) or URL(s) (repeatable; defaults to shapes).
+    /// RDF data file(s) or URL(s) (repeatable; defaults to shapes).
     #[arg(long, value_name = "DATA", action = clap::ArgAction::Append)]
     data: Vec<String>,
     /// Base IRI for parsing.
@@ -77,10 +77,10 @@ enum RepairStage {
 
 #[derive(Args)]
 struct InferArgs {
-    /// Turtle shapes file(s) or URL(s) (repeatable).
+    /// RDF shapes file(s) or URL(s) (repeatable).
     #[arg(long, value_name = "SHAPES", required = true, action = clap::ArgAction::Append)]
     shapes: Vec<String>,
-    /// Turtle data file(s) or URL(s) (repeatable; defaults to shapes).
+    /// RDF data file(s) or URL(s) (repeatable; defaults to shapes).
     #[arg(long, value_name = "DATA", action = clap::ArgAction::Append)]
     data: Vec<String>,
     /// Base IRI for parsing.
@@ -97,10 +97,10 @@ struct InferArgs {
 
 #[derive(Args)]
 struct ValidateArgs {
-    /// Turtle shapes file(s) or URL(s) (repeatable).
+    /// RDF shapes file(s) or URL(s) (repeatable).
     #[arg(long, value_name = "SHAPES", required = true, action = clap::ArgAction::Append)]
     shapes: Vec<String>,
-    /// Turtle data file(s) or URL(s) (repeatable; defaults to shapes).
+    /// RDF data file(s) or URL(s) (repeatable; defaults to shapes).
     #[arg(long, value_name = "DATA", action = clap::ArgAction::Append)]
     data: Vec<String>,
     /// Base IRI for parsing.
@@ -109,7 +109,7 @@ struct ValidateArgs {
     /// Output format.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
-    /// Emit a W3C `sh:ValidationReport` graph (N-Triples) instead of a summary.
+    /// Emit a W3C `sh:ValidationReport` graph (Turtle) instead of a summary.
     #[arg(long)]
     report: bool,
     /// Skip SHACL-AF rule inference before validation.
@@ -144,7 +144,7 @@ struct ValidateArgs {
 
 #[derive(Args)]
 struct InspectArgs {
-    /// Turtle shapes file.
+    /// RDF shapes file.
     file: PathBuf,
     /// Which layer's representation to print.
     #[arg(long, value_enum, default_value_t = Stage::Algebra)]
@@ -180,7 +180,7 @@ enum Stage {
 enum Format {
     Text,
     Json,
-    /// Graphviz DOT (algebra-ast stage only).
+    /// Graphviz DOT (`inspect` `algebra` and `normalized` stages only).
     Dot,
 }
 

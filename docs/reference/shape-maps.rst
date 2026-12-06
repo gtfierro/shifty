@@ -210,8 +210,9 @@ Duplicate-key ordinals are assigned in this order, consistently for every focus.
    * - ``severity``
      - Effective SHACL severity, lowercase.
    * - ``annotated_values``
-     - ``BoundValue`` objects pairing each term with its ``value_paths``
-       annotations.
+     - ``BoundValue`` objects pairing each bound value with its ``value_paths``
+       annotations: each has ``.term`` (a ``Term``) and ``.annotations``
+       (``dict[str, list[Term]]`` keyed by label).
    * - ``annotations``
      - The annotation map directly.
    * - ``evidence``
@@ -288,18 +289,19 @@ Terms
 -----
 
 ``Iri(value)``, ``Literal(value, datatype=None, language=None)``, and
-``BNode(id)``, sharing the base class ``Term``. Focus nodes and bound values are
-these rather than rendered strings, so an IRI, a blank node, and a literal with
+``BNode(id)`` represent RDF terms; ``Term`` is the type alias
+``Union[Iri, Literal, BNode]``. Focus nodes and bound values are these objects
+rather than rendered strings, so an IRI, a blank node, and a literal with
 similar text cannot be confused.
 
 .. list-table::
    :widths: 30 70
    :header-rows: 1
 
-   * - Method
+   * - Function / Method
      - Meaning
-   * - ``Term.parse(text)``
-     - Parse an N-Triples spelling.
+   * - ``shifty.terms.parse(text)``
+     - Parse an N-Triples spelling into an ``Iri``, ``Literal``, or ``BNode``.
    * - ``.n3()``
      - Render as N-Triples.
    * - ``Literal.to_python()``

@@ -30,6 +30,10 @@ run concurrently only with external synchronization against load operations.
 Multiple sources union at the triple level: call ``load``/``load_file``
 repeatedly, or pass several documents where a single graph is accepted.
 
+``RdfFormat`` selects the parser mode: ``RdfFormat::Auto`` (default — detects
+Turtle, N-Triples, RDF/XML, N-Quads, TriG, and N3), ``RdfFormat::Turtle``, or
+``RdfFormat::NTriples``.
+
 .. list-table::
    :widths: 30 70
    :header-rows: 1
@@ -78,7 +82,8 @@ non-fatal warnings and unsupported-feature diagnostics.
      - Parser/lowering diagnostics as a JSON array.
    * - ``validate(dataset, options={})``
      - W3C ``sh:ValidationReport`` path: returns a ``ValidationResult`` with
-       ``conforms()``, ``report_turtle()``, and ``results_text()``.
+       ``conforms()``, ``report_turtle()``, ``results_text()``, and
+       ``diagnostics_json()``.
    * - ``validate_algebra(dataset, options={})``
      - Structured path: returns an ``AlgebraResult`` with a typed
        ``violations()`` tree instead of an RDF report graph.
@@ -90,8 +95,49 @@ non-fatal warnings and unsupported-feature diagnostics.
 ``Violation`` — findings below the threshold stay reported but stop failing
 ``conforms()``), ``shape_names`` (limit validation to named entry shapes),
 and ``on_unsupported`` (``UnsupportedPolicy::Error`` by default, or ``Ignore``).
-``AlgebraReason::annotations`` holds ``(property_iri, value_ntriples)`` pairs
-from ``sh:resultAnnotation`` declarations.
+
+``AlgebraResult``, ``AlgebraViolation``, and ``AlgebraReason``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :widths: 30 70
+   :header-rows: 1
+
+   * - Type / Member
+     - Meaning
+   * - ``AlgebraResult::conforms()``
+     - Whether the dataset conformed at ``minimum_severity``.
+   * - ``AlgebraResult::violations()``
+     - ``const std::vector<AlgebraViolation> &`` — grouped by focus node and
+       shape. Findings below ``minimum_severity`` remain here.
+   * - ``AlgebraResult::results_text()``
+     - Pre-formatted human-readable summary.
+   * - ``AlgebraViolation``
+     - Fields: ``focus_node`` (N-Triples term), ``shape_name`` (shape IRI, or
+       empty for anonymous shapes), ``severity`` (most severe reason), and
+       ``reasons`` (``std::vector<AlgebraReason>``).
+   * - ``AlgebraReason``
+     - Fields: ``value`` (offending node), ``path`` (π notation, or empty),
+       ``message`` (engine-generated, always set), ``author_message`` (resolved
+       ``sh:message``, or empty — prefer when non-empty), ``severity``, and
+       ``annotations`` (``std::vector<std::pair<std::string, std::string>>`` of
+       ``(property_iri, value_ntriples)`` from ``sh:resultAnnotation``).
+
+Errors
+------
+
+Failed SDK operations throw ``shifty::Error`` (derived from
+``std::runtime_error``), whose ``status()`` returns the C ABI ``ShiftyStatus``:
+
+- ``SHIFTY_STATUS_INVALID_ARGUMENT`` — invalid option or argument.
+- ``SHIFTY_STATUS_IO_ERROR`` — unreadable file.
+- ``SHIFTY_STATUS_PARSE_ERROR`` — RDF parse error or invalid shapes diagnostic.
+- ``SHIFTY_STATUS_QUERY_ERROR`` — SPARQL query parse or execution error on
+  ``Dataset::query``.
+- ``SHIFTY_STATUS_VALIDATION_ERROR`` — unsupported feature under
+  ``UnsupportedPolicy::Error``, non-stratifiable schema, or validation/inference
+  execution failure (supplies no conformance verdict).
+- ``SHIFTY_STATUS_INTERNAL_ERROR`` — unexpected internal failure.
 
 Shape maps
 ----------
@@ -150,7 +196,8 @@ An unbounded ``sh:qualifiedValueShape`` also exposes matching values.
        call per label.
 
 Unlike Python, the C++ shape map is materialized eagerly at build time, so a
-``ShapeMap`` is a plain value that never needs its session to outlive it.
+``ShapeMap`` is a move-only value that never needs its validator or dataset to
+outlive it.
 
 ``ShapeMap``
 ~~~~~~~~~~~~

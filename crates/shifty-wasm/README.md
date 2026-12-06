@@ -4,8 +4,9 @@ WebAssembly bindings for the [shifty](../../README.md) SHACL engine. Run the ful
 **SHACL-AF inference + validation** pipeline entirely in the browser — no server,
 no round-trips.
 
-Three entry points, all taking RDF strings. Turtle, RDF/XML, N-Triples, N-Quads,
-TriG, and N3 are detected from content where possible; fetched playground
+Three core engine entry points (`validate`, `validateW3c`, `infer`) plus
+serialization and version helpers. Turtle, RDF/XML, N-Triples, N-Quads, TriG,
+and N3 are detected from content where possible; fetched playground
 dependencies also use response content type and URL extension hints.
 
 | Function | Returns |
@@ -15,6 +16,7 @@ dependencies also use response content type and URL extension hints.
 | `validateW3c(shapesRdf, dataRdf, options)` | `{ conforms, reportTurtle, resultsText, diagnostics }` — a W3C `sh:ValidationReport` |
 | `infer(shapesRdf, dataRdf, options)` | `{ inferredCount, totalCount, graphNtriples, inferredNtriples, diagnostics }` — the union graph plus just the inferred delta, as N-Triples |
 | `ntriplesToTurtle(ntriples)` | a prettified Turtle string — re-serialize a graph the UI only holds as N-Triples (e.g. the inference union) without re-running the engine |
+| `rdfToTurtle(text, contentType?, url?)` | a prettified Turtle string parsed with optional content-type and URL format hints |
 
 `dataRdf` may be `null`/`""` to treat `shapesRdf` as a single combined
 shapes+data graph (matching the embedded mode of the Python/CLI bindings).
@@ -33,7 +35,8 @@ A plain object; every field is optional:
   infer: true,              // run SHACL-AF rules before validating (default true)
   graphMode: "union",       // "data" | "union" | "union-all" (default "union")
   minimumSeverity: "info",  // lowest severity that fails: "info" | "warning" | "violation"
-  onUnsupported: "error",  // "error" (default) | "ignore" (best effort)
+  shapeNames: [],           // named entry-point shape IRIs (alias: entryShapeNames)
+  onUnsupported: "error",   // "error" (default) | "ignore" (best effort)
   sortResults: true,        // deterministic ordering (default true)
 }
 ```
@@ -48,7 +51,7 @@ do not affect it.
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.128   # must match Cargo.lock
+cargo install wasm-bindgen-cli --version 0.2.130   # must match Cargo.lock
 # optional, for a smaller bundle: install binaryen (provides wasm-opt)
 ```
 

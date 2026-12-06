@@ -5,7 +5,7 @@
 //! the violation set against `G`'s. It **decides nothing and applies nothing** —
 //! it returns a [`RepairOutcome`] the driver reads.
 //!
-//! The verdict is a set difference over the existing [`validate`] oracle, keyed by
+//! The verdict is a set difference over the existing [`mod@crate::validate`] oracle, keyed by
 //! `(focus, statement)`. Because the contract is this delta (not a bare `v ⊨ φ`),
 //! a cheaper *affected-set* re-validation can replace the implementation later
 //! with identical semantics.

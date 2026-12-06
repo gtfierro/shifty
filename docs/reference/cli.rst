@@ -20,14 +20,16 @@ CLI reference
    inspect   Show a layer's view of a shapes graph
    validate  Validate a data graph against a shapes graph
    infer     Run SHACL-AF rule inference (forward chaining to a fixpoint)
-   repair    Show symbolic-repair structures for a data graph's violations
+   repair    Show symbolic-repair structures for a data graph's violations (experimental)
+   shape     Write shapes in Shapeshift (.shm): check, export, validate, REPL (experimental)
 
 Common conventions
 ------------------
 
 ``--shapes`` and ``--data`` accept local paths or ``http(s)`` URLs. Both are
 repeatable, and multiple sources are merged into one graph before anything
-else.
+else. RDF serialization formats are auto-detected from content type, file
+extension, and content: Turtle, N-Triples, RDF/XML, N-Quads, TriG, and N3.
 
 ``--data`` defaults to ``--shapes`` when omitted, which makes the single graph
 serve as both. When both are given, the schema is compiled **only** from
@@ -102,6 +104,22 @@ The summary groups by finding. ``affects`` lists the focus nodes with that
 failure; ``value node`` identifies an offending value when one exists. One
 focus node can appear under several findings.
 
+``shifty validate`` exits ``0`` when validation completes, whether the graph
+conforms or not, and exits non-zero on input, parse, invalid-shape,
+unsupported-feature, or execution errors. (By contrast, the experimental
+``shifty shape validate`` exits ``1`` when the data does not conform.)
+
+With ``--format json``, ``shifty validate`` emits an object with ``conforms``,
+``shapes`` (the referenced compiled constraint definitions keyed by id), and
+``violations`` (grouped by focus node and statement, with typed ``reasons``):
+
+.. code-block:: bash
+
+   shifty validate --shapes shapes.ttl --data data.ttl --format json
+
+.. program-output:: shifty validate --shapes shapes.ttl --data data.ttl --format json
+   :cwd: ../examples/quick-start
+
 Graph modes
 ~~~~~~~~~~~
 
@@ -158,8 +176,19 @@ bare or in angle brackets.
 Only the derived triples are printed. The CLI does not write a merged graph;
 use the Python API's ``InferResult.graph()`` for that (:doc:`../how-to/infer`).
 
+With ``--format json``, ``shifty infer`` emits a JSON array of
+``{"subject", "predicate", "object"}`` records in N-Triples term spelling:
+
+.. program-output:: shifty infer --shapes rules.ttl --data data.ttl --format json
+   :cwd: ../examples/inference
+
 ``shifty repair``
 -----------------
+
+.. note::
+
+   ``shifty repair`` is **experimental** and may change in any release. See
+   :doc:`../experimental/repair/index`.
 
 .. code-block:: bash
 
@@ -204,6 +233,23 @@ use the Python API's ``InferResult.graph()`` for that (:doc:`../how-to/infer`).
 The enumeration driver binds holes from terms already present in the graph. It
 is meant for inspection; :doc:`../experimental/repair/how-to` covers driving the loop
 yourself.
+
+``shifty shape``
+----------------
+
+.. note::
+
+   ``shifty shape`` (Shapeshift) is **experimental** and may change in any
+   release. See :doc:`../experimental/shapeshift/index`.
+
+.. code-block:: bash
+
+   shifty shape <check|build|fmt|export|validate|imports|explain|repl> [OPTIONS]
+
+Works on ``.shm`` shape files: check syntax and imports, format canonically,
+export to SHACL Turtle, validate data against source lines (exiting ``1`` on
+non-conformance), or open an interactive REPL. See
+:doc:`../experimental/shapeshift/reference` for every subcommand and option.
 
 ``shifty inspect``
 ------------------
